@@ -32,7 +32,9 @@ transcript to its home, and write nothing the user has not seen and accepted.
    format, conflicts first, naming the note's item number. A ticket or comment shows its title and a
    one-line body, so "yes" approves that exact write. A decision the meeting agreed stays `proposed`
    unless the user accepts it.
-6. **Write what was accepted.** Call the Skill tool with "design-decision" for DDRs and CDRs; ADRs and terms
+6. **Write what was accepted.** A client's request is an `open` CDR, with the team's recommendation; it
+   is `decided` only when the agreed deciders decided it in the meeting, and the user confirms which.
+   Call the Skill tool with "design-decision" for DDRs and CDRs; ADRs and terms
    go through `domain-modeling`; tickets and comments follow the project's tracker guidance. Cite the
    note's path in each. Fill the note's Outcome section, and tell the user in plain words what each
    candidate became.

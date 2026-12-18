@@ -32,7 +32,7 @@ Candidates that clash with a recorded decision come first in the grilling, becau
 No. It searches the tracker first: an action already ticketed becomes a comment on that issue, and nothing is created until you say yes to its title and body in the round.
 
 **Why is a decision the client clearly agreed still `proposed`?**
-The register records what the project decided, and you are the one who decides it. Saying yes in the round promotes it in the same step.
+The register records what the project decided, and you are the one who decides it. Saying yes in the round promotes it in the same step. A client's request works the same way: it becomes an open CDR carrying your recommendation, and is decided only when the client's agreed deciders decided it.
 
 ## It's working if
 
