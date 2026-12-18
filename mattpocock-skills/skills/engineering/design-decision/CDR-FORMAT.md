@@ -19,7 +19,7 @@ new people arrive.
 
 ## Columns
 
-Eighteen, in this order. **Every field is double-quoted, always**, as in the DDR register.
+Nineteen, in this order. **Every field is double-quoted, always**, as in the DDR register.
 
 | Column | Values and shape |
 |---|---|
@@ -35,6 +35,7 @@ Eighteen, in this order. **Every field is double-quoted, always**, as in the DDR
 | `decision` | What the client chose |
 | `rationale` | Why, in their terms |
 | `decided` | The date they decided, ISO `YYYY-MM-DD` |
+| `decided_by` | Who actually made the decision, as a JSON list shaped like `deciders`; `[]` until then. Anyone not in `deciders` is shown as decided outside the agreed list |
 | `evidence` | Where they decided it: the meeting or the email, dated |
 | `milestone` | The milestone this decision blocks |
 | `tracker_issue` | The tracker issue that chases the decision (`ENG-134`) |
@@ -42,7 +43,7 @@ Eighteen, in this order. **Every field is double-quoted, always**, as in the DDR
 | `supersedes` | The id of the row this one replaces |
 | `superseded_by` | The id of the row that replaced this one |
 
-`decision`, `rationale`, `decided` and `evidence` stay empty while the row is `open`.
+`decision`, `rationale`, `decided` and `evidence` stay empty, and `decided_by` stays `[]`, while the row is `open`.
 
 ## Status
 
@@ -62,7 +63,7 @@ A row is written once and filled in as the decision moves; what is written stays
 - `raised`, `subject`, `question`, `options`, `recommendation`, `decide_by`, `milestone` and
   `tracker_issue` are set when the row is written and never edited.
 - `deciders` is filled in once, when the client agrees the list, and never edited after.
-- `decision`, `rationale`, `decided` and `evidence` are filled in once, when the client decides.
+- `decision`, `rationale`, `decided`, `decided_by` and `evidence` are filled in once, when the client decides.
 - `ddrs` grows as DDRs are recorded against the decision.
 
 Anything else is a change, and a change is a new row.
@@ -104,8 +105,8 @@ never overwrite the newer file.
 Two rows (wrapped here; each is one line in the file):
 
 ```csv
-"C3","superseded","planned","Invoice reminders","How many days after the due date is the first reminder sent?","7 days: earlier payment, more complaints. 14 days: fewer complaints, slower payment.","7 days, since most late invoices are paid within a week of a reminder.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","2027-02-01","7 days","Cash flow matters more than complaints this year.","2027-01-28","Steering meeting 2027-01-28","3. Reminders","ENG-140","D21","","C9"
-"C9","decided","planned","Invoice reminders","How many days after the due date is the first reminder sent?","Stay at 7 days: no change. Move to 10 days: one day of rework, no effect on fees.","Move to 10 days, since complaints doubled in the pilot.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}, {""name"": ""Ana Ruiz"", ""role"": ""Head of customer service""}]","2027-03-15","10 days","Complaints in the pilot outweighed the payment gain.","2027-03-10","Email from the finance director, 2027-03-10","3. Reminders","ENG-171","D21;D30","C3",""
+"C3","superseded","planned","Invoice reminders","How many days after the due date is the first reminder sent?","7 days: earlier payment, more complaints. 14 days: fewer complaints, slower payment.","7 days, since most late invoices are paid within a week of a reminder.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","2027-02-01","7 days","Cash flow matters more than complaints this year.","2027-01-28","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","Steering meeting 2027-01-28","3. Reminders","ENG-140","D21","","C9"
+"C9","decided","planned","Invoice reminders","How many days after the due date is the first reminder sent?","Stay at 7 days: no change. Move to 10 days: a small rework, no effect on fees.","Move to 10 days, since complaints doubled in the pilot.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}, {""name"": ""Ana Ruiz"", ""role"": ""Head of customer service""}]","2027-03-15","10 days","Complaints in the pilot outweighed the payment gain.","2027-03-10","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","Email from the finance director, 2027-03-10","3. Reminders","ENG-171","D21;D30","C3",""
 ```
 
 ## Checks
