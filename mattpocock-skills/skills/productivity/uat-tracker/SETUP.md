@@ -31,4 +31,4 @@ Give the user this checklist to agree with the team and the client; none of it i
 
 - **Record one training video**, so every user gets the same message and can rewatch it.
 - **Brief the users who will train their colleagues early**, since peers persuade better than outsiders, but only when given time to prepare.
-- **Hand over the maintenance view**: what the client's developers may change themselves, and which tests must pass before they deploy a change to a prompt or a model.
+- **Give the client's developers a short AI briefing**: what in the AI parts they should expect to change and what to leave alone. A model is changed only when the current one is being retired, not at every new release, and any prompt or model change runs the full test suite first.
