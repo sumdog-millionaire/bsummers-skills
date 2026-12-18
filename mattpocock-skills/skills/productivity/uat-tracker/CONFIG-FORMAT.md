@@ -22,7 +22,10 @@ The project's description of its UAT feedback sheet. It is committed and shared 
       "response": "Response",
       "priority": "Priority",
       "owner": "Assigned to",
-      "issue": "Tracker issue"
+      "issue": "Tracker issue",
+      "waiting_on": "Waiting on",
+      "size": "Size",
+      "updated": "Last updated"
     }
   },
   "release_notes": { "tab": "Change log", "columns": { "released": "Released", "level": "Major or minor", "change": "Change", "requester": "Requested by", "uids": "Feedback UID" } },
@@ -46,7 +49,7 @@ The project's description of its UAT feedback sheet. It is committed and shared 
 | `output_dir` | A folder in the project for backups and copies. Add it to `.gitignore`: it holds copies of the client's sheet. |
 | `id_prefix` | The text before each row's number in its UID cell, so `"ID_"` gives `ID_1`, `ID_2`. An empty string gives bare numbers. A UID cell without it stops the script. |
 | `sheet.tab` | The worksheet holding the rows. |
-| `sheet.columns` | Each column's header text, exactly as the header row reads, trailing spaces included. The script finds the header row as the first row holding all of them, so columns may move. `reference` holds the record a row is about, such as a booking or order number, and `links` holds links to screenshots. `legacy` is present only for a project replacing an old system: then `new` builds the column and `add` requires its answer. |
+| `sheet.columns` | Each column's header text, exactly as the header row reads, trailing spaces included. The script finds the header row as the first row holding all of them, so columns may move. `reference` holds the record a row is about, such as a booking or order number, and `links` holds links to screenshots. `legacy` is present only for a project replacing an old system: then `new` builds the column and `add` requires its answer. `waiting_on` names who acts next, so each person can filter to their own; `size` is S, M or L; `updated` is stamped by every `add` and `write`. |
 | `release_notes` | The change log tab each release's changes go on, and its five headers, in the order they show: when the release went live, Major or Minor, the change in plain words, who asked for it (filled from the sheet's `tester` column, which the config must name), and the sheet UIDs it answers. `release` adds the tab when the sheet lacks it and keeps it a table filtered to Major. |
 | `statuses` | The words the sheet's Status column uses for open, in progress, built and closed. Built means the fix is merged but not yet live where the testers test; closed means live there, or no further action. A blank status counts as open. |
 | `priorities` | Each value the Priority column uses, most urgent first, as text, with what it means for this project. A level is set by how much the problem hurts what the product is for, so the same kind of problem can sit at different levels in different projects; the user agrees the meanings at set up. Compare a cell's value as text, since a typed 1 reads back as a number. |

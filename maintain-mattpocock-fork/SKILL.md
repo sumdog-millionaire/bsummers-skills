@@ -141,8 +141,11 @@ drift:
   `validator` agent (both in `agents/`), hidden by `tdd/scripts/guard_holdouts.py` through
   `hooks/hooks.json`, and run by `implement` and `implement-spec`.
 - **Fixed default record places**, named in `docs/agents/domain.md` only when a project moves one.
-- **CDRs and the delivery plan**: `CDR-FORMAT.md` and the client decision register, written by
-  `design-decision` and created by `setup-matt-pocock-skills`; the Linear tracker template with its
+- **CDRs and the delivery plan**: the client decision register and key dates, written by
+  `design-decision`, which holds `CDR-FORMAT.md` and `KEY-DATES-FORMAT.md`, proposed by
+  `ingest-meeting`, and created by `setup-matt-pocock-skills` with its `CLIENT-PROJECT.md` checklist;
+  `uat-tracker`'s waiting-on, size and last-updated columns, and its `SETUP.md`, `SCRIPT.md` and
+  `RELEASE.md` reference files; the Linear tracker template with its
   milestone and label rules; `wayfinder`'s project and milestone maps, delivery plan, `review` and
   `check`; and no `ready-for-agent` from `to-spec` or `to-tickets`.
 - **DDRs named beside ADRs** throughout upstream's skills (grill-with-docs, to-tickets, to-spec,

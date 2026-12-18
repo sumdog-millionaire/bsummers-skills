@@ -23,7 +23,7 @@ following the tracker doc's milestone and label rules:
 4. **CDRs**, where the project has a client decision register: a row for each decision the
    engagement already names (`raised` is `planned`, `status` is `open`), with its `decide_by` date and
    a decision issue in the milestone it blocks. Call the Skill tool with "design-decision" to write
-   them.
+   them, and in the same call draft a key date for each thing the client will be shown to review.
 
 Show the whole draft and create nothing until the project owner says yes: milestones and their dates
 are what the client is shown. Then close the project map.

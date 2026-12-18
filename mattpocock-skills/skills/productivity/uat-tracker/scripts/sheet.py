@@ -5,11 +5,13 @@ Run from the project root, on Windows with Excel desktop open:
   rows  <config> <workbook> --owner CODE|all|none [--open]   print every row with feedback as one JSON line; --open leaves out closed rows;
         --owner CODE keeps rows whose owner cell names CODE, alone or beside others such as "AS, BS"; all keeps every row; none keeps rows with no owner
   ids   <config> <workbook> [--dry-run]   give each row with feedback and no UID the prefix and the next number
-  add   <config> <workbook> --tester NAME --type TYPE --status S --priority P --owner CODE[,CODE] [--legacy ANSWER] --feedback TEXT [--feedback TEXT ...]
-        [--reference REF] [--links TEXT] [--response TEXT --by INITIALS] [--issue URL] [--dry-run]   add complete rows after the last one, dated today, and give them UIDs
-  write <config> <workbook> --id UID [--id UID ...] [--tester NAME] [--status S] [--priority P] [--owner CODE[,CODE]] [--legacy ANSWER] [--response TEXT --by INITIALS] [--issue URL] [--dry-run]
+  add   <config> <workbook> --tester NAME --type TYPE --status S --priority P --owner CODE[,CODE] [--legacy ANSWER] [--size S|M|L] --feedback TEXT [--feedback TEXT ...]
+        [--reference REF] [--links TEXT] [--response TEXT --by INITIALS --waiting-on WHO] [--issue URL] [--dry-run]   add complete rows after the last one, dated today, and give them UIDs
+  write <config> <workbook> --id UID [--id UID ...] [--tester NAME] [--status S] [--priority P] [--owner CODE[,CODE]] [--legacy ANSWER] [--size S|M|L]
+        [--response TEXT --by INITIALS --waiting-on WHO] [--issue URL] [--dry-run]
   release <config> <workbook> --released DATETIME --notes FILE [--dry-run]   add one row per change in FILE to the change log tab, adding the tab when it is missing
 --legacy is required on add when the config names a legacy column, and refused when it does not.
+add and write stamp each row's last-updated cell with today; a response needs --waiting-on, and closing a row clears it.
 Every change goes cell by cell through Excel, so it merges with people editing the sheet at the same time.
 A change prints every cell it sets, backs the workbook up, saves, and reads each cell back; --dry-run only prints.
 new writes a file nobody has open yet, so it builds it directly with openpyxl.
@@ -41,6 +43,8 @@ Change = tuple[int, int, object]
 # The Type and legacy dropdowns' choices, shared by new's dropdowns and the add and write flags
 TYPES = ["Bug", "Feature request", "Question"]
 LEGACY_ANSWERS = ["Yes", "No", "Not applicable"]
+# The effort a row will take, set at triage beside its priority
+SIZES = ["S", "M", "L"]
 # Each change log row is one of these, and the tab opens filtered to the first
 LEVELS = ["Major", "Minor"]
 # The change log is laid out like the feedback tab: a title in row 1, a spacer row, then its headers
@@ -154,9 +158,9 @@ def owner_codes(text: str, config: dict) -> str:
 
 
 def row_values(config: dict, args: argparse.Namespace) -> dict[str, object]:
-    """Check the tester, status, priority, owner and legacy answer given on the command line against the config.
+    """Check the tester, status, priority, owner, legacy answer, size and waiting-on given on the command line against the config.
 
-    Returns each given value keyed by its column key, ready to write; responses and issues are written per row by the caller.
+    Returns each given value keyed by its column key, with today as last updated, ready to write; responses and issues are written per row by the caller.
     """
     values: dict[str, object] = {}
     if args.tester:
@@ -176,9 +180,30 @@ def row_values(config: dict, args: argparse.Namespace) -> dict[str, object]:
         if "legacy" not in config["sheet"]["columns"]:
             raise SystemExit("The config names no legacy column, so --legacy has nowhere to go. Nothing saved.")
         values["legacy"] = args.legacy
+    if args.size:
+        values["size"] = args.size
     if args.response and not args.by:
         raise SystemExit("A response needs --by with the writer's initials.")
+    closing = args.status == config["statuses"]["closed"]
+    if args.response and not args.waiting_on and not closing:
+        raise SystemExit("A response needs --waiting-on: the tester or owner code who acts next.")
+    if args.waiting_on:
+        values["waiting_on"] = args.waiting_on
+    # A closed row waits on nobody
+    if closing:
+        values["waiting_on"] = None
+    # Excel takes a date as a datetime at midnight
+    values["updated"] = datetime.combine(date.today(), datetime.min.time())
     return values
+
+
+def check_waiting_on(args: argparse.Namespace, rows: list[dict], config: dict) -> None:
+    """Refuse a waiting-on that is neither an owner code nor a name in the tester column, since a typo would hide the row from its owner's filter."""
+    if not args.waiting_on:
+        return
+    known = set(config["owners"]) | {row["tester"] for row in rows if row["tester"]} | {args.tester}
+    if args.waiting_on not in known:
+        raise SystemExit(f"--waiting-on {args.waiting_on!r} is neither an owner code nor a name in the tester column. Nothing saved.")
 
 
 def response_line(args: argparse.Namespace) -> str:
@@ -189,10 +214,11 @@ def response_line(args: argparse.Namespace) -> str:
 
 def write_rows(table: dict[int, dict[int, object]], config: dict, args: argparse.Namespace) -> tuple[list[Change], list[str]]:
     """Set the given values, add a dated response line on top, and link an issue, on each row named by ID."""
-    if not (args.tester or args.status or args.priority or args.owner or args.legacy or args.response or args.issue):
-        raise SystemExit("Give --tester, --status, --priority, --owner, --legacy, --response or --issue.")
+    if not (args.tester or args.status or args.priority or args.owner or args.legacy or args.size or args.waiting_on or args.response or args.issue):
+        raise SystemExit("Give --tester, --status, --priority, --owner, --legacy, --size, --waiting-on, --response or --issue.")
     values = row_values(config, args)
     columns, rows = read_rows(table, config)
+    check_waiting_on(args, rows, config)
     changes, messages = [], []
     for uid in args.id:
         row = find_row(rows, uid)
@@ -232,6 +258,7 @@ def add_rows(table: dict[int, dict[int, object]], config: dict, args: argparse.N
         values["issue"] = args.issue
     header_row, columns = header(table, config["sheet"]["columns"])
     _columns, rows = read_rows(table, config)
+    check_waiting_on(args, rows, config)
     number = max((row["row"] for row in rows), default=header_row) + 1
     # Excel takes a date as a datetime at midnight
     values["date"] = datetime.combine(date.today(), datetime.min.time())
@@ -361,7 +388,8 @@ def new_workbook(config: dict, path: Path) -> None:
     headers = [
         columns["id"], columns["date"], columns["tester"], columns["type"], columns["reference"], columns["feedback"],
         *([columns["legacy"]] if legacy else []), columns["links"],
-        columns["status"], columns["response"], columns["priority"], columns["owner"], columns["issue"],
+        columns["status"], columns["response"], columns["waiting_on"], columns["priority"], columns["size"],
+        columns["owner"], columns["issue"], columns["updated"],
     ]
     # Each header's column letter, such as {"Status": "H"}
     letter = {text: get_column_letter(number) for number, text in enumerate(headers, start=1)}
@@ -397,6 +425,7 @@ def new_workbook(config: dict, path: Path) -> None:
         columns["type"]: DataValidation(type="list", formula1=f'"{",".join(TYPES)}"'),
         columns["status"]: DataValidation(type="list", formula1=f'"{",".join(statuses.values())}"'),
         columns["priority"]: DataValidation(type="list", formula1=f'"{",".join(config["priorities"])}"'),
+        columns["size"]: DataValidation(type="list", formula1=f'"{",".join(SIZES)}"'),
         # A warning, not a stop, so joint owners such as "AS, BS" can be typed beside the single codes listed
         columns["owner"]: DataValidation(type="list", formula1=f'"{",".join(config["owners"])}"', errorStyle="warning"),
     }
@@ -422,8 +451,11 @@ def new_workbook(config: dict, path: Path) -> None:
         (columns["feedback"], "For a bug, say what you did, what happened and what you expected. For a request, say what you would change."),
         (columns["links"], "A sharing link to screenshots or further information. Make sure the reviewing team can open it."),
         (columns["status"], f"{statuses['open']} (red): not yet being worked on. {statuses['in_progress']} (amber): work is under way. {statuses['built']} (blue): the fix is built and waits to go live where you test. {statuses['closed']} (green): live where you test, or no further action, and the response says why."),
-        ("Reviewing team", f"{columns['status']}, {columns['response']}, {columns['priority']}, {columns['owner']} and {columns['issue']} are filled in by the reviewing team. Testers can leave them blank."),
+        ("Reviewing team", f"{columns['status']}, {columns['response']}, {columns['priority']}, {columns['size']}, {columns['owner']} and {columns['issue']} are filled in by the reviewing team. Testers can leave them blank."),
         (columns["priority"], " ".join(f"{level}: {meaning}." for level, meaning in config["priorities"].items()) + " A request or question takes the priority of the problem it solves."),
+        (columns["size"], "The effort a row will take: S a quick fix, M a day or two, L a rework that may move the timeline."),
+        (columns["waiting_on"], "Who acts next. Filter it to your name to see what is waiting on you, and set it back when you reply."),
+        (columns["updated"], "The date the reviewing team last changed the row. Excel's Review, Show Changes lists everyone's edits."),
         ("Names", "Add testers on the Names tab, directly below the list without gaps."),
     ]
     if legacy:
@@ -473,8 +505,10 @@ def main() -> None:
         command.add_argument("--priority", required=required, help="one of the config's priorities, as agreed with the user")
         command.add_argument("--owner", required=required, help="one of the config's owner codes, or several comma-separated, written in alphabetical order")
         command.add_argument("--legacy", choices=LEGACY_ANSWERS, help="the legacy column's answer; required on add when the config names that column")
+        command.add_argument("--size", choices=SIZES, help="the effort the row will take, set at triage")
         command.add_argument("--response")
         command.add_argument("--by", help="the writer's initials, signed on the response")
+        command.add_argument("--waiting-on", help="who acts next, a tester's name or an owner code; required with a response unless closing")
         command.add_argument("--issue", help="the tracker issue's address")
     add = commands.choices["add"]
     add.add_argument("--type", required=True, choices=TYPES, help="the type column's value for every row added")
@@ -489,6 +523,9 @@ def main() -> None:
     args = parser.parse_args()
 
     config = json.loads(args.config.read_text(encoding="utf-8"))
+    missing = [key for key in ("waiting_on", "size", "updated") if key not in config["sheet"]["columns"]]
+    if missing:
+        raise SystemExit(f"The config's sheet.columns lacks {missing}; add each with its header text, and add those headers to the sheet. Nothing read or saved.")
     if args.command == "new":
         new_workbook(config, args.workbook)
         return

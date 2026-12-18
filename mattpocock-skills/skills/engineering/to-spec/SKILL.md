@@ -16,7 +16,7 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below, then publish it to the project issue tracker with no triage label: it is an input, not a work order.
+3. Write the spec using the template below. Where a wayfinder project map exists, review the spec against its coverage frame and the brief, and put any gap to the user as a question rather than filling it. Show the user the spec, then publish it to the project issue tracker with no triage label: it is an input, not a work order.
 
 <spec-template>
 

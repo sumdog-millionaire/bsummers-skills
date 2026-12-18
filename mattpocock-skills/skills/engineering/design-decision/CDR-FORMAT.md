@@ -95,7 +95,9 @@ lower case is a new row superseding it, whose options say the change has no effe
 
 ## Numbering
 
-As [DDR-FORMAT.md](./DDR-FORMAT.md) numbers DDRs, with `C` ids.
+Read the register immediately before writing, take the highest `C` number in it plus one, and append at
+the end of the file. A failed exact-match edit means another session wrote first: reread and reconcile,
+never overwrite the newer file.
 
 ## Example
 

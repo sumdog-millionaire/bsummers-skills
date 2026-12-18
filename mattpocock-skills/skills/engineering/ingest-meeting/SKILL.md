@@ -1,6 +1,6 @@
 ---
 name: ingest-meeting
-description: Turn a meeting transcript into the project's records, a dated note plus the ADRs, DDRs, terms and tickets the user accepts, checked against what is already recorded. Use when the user supplies a transcript, captions or call notes and wants decisions, actions or records out of them, or when a video digest's findings should become project records.
+description: Turn a meeting transcript into the project's records, a dated note plus the ADRs, DDRs, CDRs, terms and tickets the user accepts, checked against what is already recorded. Use when the user supplies a transcript, captions or call notes and wants decisions, actions or records out of them, or when a video digest's findings should become project records.
 ---
 
 # Ingest meeting
@@ -13,7 +13,10 @@ transcript to its home, and write nothing the user has not seen and accepted.
    neither gives them.
 2. **Read the records.** Call the Skill tool with "domain-modeling".
 3. **List the candidates.** Read every turn. Each candidate is a DDR, an ADR, a glossary term, a
-   ticket, a question, or a conflict with a recorded decision. Give it a number, a verbatim quote with
+   ticket, a question, or a conflict with a recorded decision. Where the project keeps a client
+   decision register, a decision the client makes, or a change they ask for to something planned or
+   decided, is a CDR candidate too (`requested` if new), so nothing the client says has to be said
+   twice; their other asks are tickets. The user decides which each one becomes. Give it a number, a verbatim quote with
    its speaker taken from where the outcome was reached, and whether the meeting decided, proposed or
    only discussed it. Name an owner or date only where the meeting gave one. Search the records and
    the tracker: a candidate already recorded becomes a pointer, and an action already ticketed becomes
@@ -29,7 +32,7 @@ transcript to its home, and write nothing the user has not seen and accepted.
    format, conflicts first, naming the note's item number. A ticket or comment shows its title and a
    one-line body, so "yes" approves that exact write. A decision the meeting agreed stays `proposed`
    unless the user accepts it.
-6. **Write what was accepted.** Call the Skill tool with "design-decision" for DDRs; ADRs and terms
+6. **Write what was accepted.** Call the Skill tool with "design-decision" for DDRs and CDRs; ADRs and terms
    go through `domain-modeling`; tickets and comments follow the project's tracker guidance. Cite the
    note's path in each. Fill the note's Outcome section, and tell the user in plain words what each
    candidate became.

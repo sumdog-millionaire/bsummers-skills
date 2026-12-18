@@ -6,7 +6,7 @@ The two records differ in what they are about, not in size. **An ADR records wha
 
 The register is a CSV because its value is in being filtered: every unbuilt `must`, every `high` risk row, everything in one area, in one sort. It holds DDRs only. An ADR carries the same tags in its own front matter, so one filter reads both, and a row names the ADRs it relates to in its `adrs` column.
 
-On a client project it also keeps **CDRs** (client decision records) in `docs/cdr/register.csv`: the decisions the client owns, written when the need is known, with the people who decide agreed first. A CDR is never rewritten; a change is a new row that supersedes it, so the register keeps every decision's history.
+On a client project it also keeps **CDRs** (client decision records) in `docs/cdr/register.csv`: the decisions the client owns, written when the need is known, with the people who decide agreed first. A CDR is never rewritten or deleted; a change is a new row that supersedes it, so the register keeps every decision's history. Beside it, `docs/cdr/key_dates.csv` lists what the client will be shown to review and when, edited as dates move.
 
 ## When to reach for it
 

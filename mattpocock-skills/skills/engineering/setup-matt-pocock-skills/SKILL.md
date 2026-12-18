@@ -67,7 +67,7 @@ Then ask for the **project taxonomy**: the few big parts the project is built fr
 
 If the project has a design rulebook (a `DESIGN.md` or similar values file), write its path into `docs/agents/domain.md`. Any record kept away from its default path is named there too, and never in `CLAUDE.md` or `AGENTS.md`.
 
-Then ask whether a client signs off decisions on this project. If so, create `docs/cdr/register.csv` with the header row from [CDR-FORMAT.md](../domain-modeling/CDR-FORMAT.md) and list it in `records.json`.
+Then ask whether a client signs off decisions on this project. If so, call the Skill tool with "design-decision", create `docs/cdr/register.csv` and `docs/cdr/key_dates.csv` with the header rows its CDR and key dates formats give, list both in `records.json`, and give the user the checklist in [CLIENT-PROJECT.md](./CLIENT-PROJECT.md).
 
 Then write **`docs/agents/records.json`**, which only the sync hooks read: `paths` (every record file and folder), `register` and `adrs`. Once it is on `main`, the hooks keep the records on `main` for every branch.
 

@@ -44,8 +44,13 @@ Most repos have a single [bounded context](https://martinfowler.com/bliki/Bounde
 │   ├── adr/
 │   │   ├── 0001-event-sourced-orders.md
 │   │   └── 0002-postgres-for-write-model.md
-│   └── ddr/
-│       └── register.csv              ← the DDR register, one row per decision
+│   ├── ddr/
+│   │   ├── register.csv              ← the DDR register, one row per decision
+│   │   └── project_taxonomy.json     ← the project's parts, for tagging
+│   ├── cdr/                          ← only when a client signs off decisions
+│   │   ├── register.csv              ← client decisions (CDRs)
+│   │   └── key_dates.csv             ← what the client reviews, and when
+│   └── agents/                       ← issue-tracker.md, domain.md, records.json
 └── src/
 ```
 
@@ -113,18 +118,11 @@ Most build decisions that fail the ADR test are not worthless; they are just sma
 an engineer who never heard the conversation would build wrong ("the section heading pins level with
 its sibling", "prompt construction never makes calls", "retries use the stdlib") is lost if it lives
 only in a tracker ticket, which closes and buries it. That rule is a **DDR**, a design decision
-record: one row in the project's design decision register, a filterable CSV at
-`docs/ddr/register.csv`, tagged with layer, area, sub-area and project part, weighted by priority and risk, marked built or
-not per surface, dated, and carrying an explicit status of `proposed`, `in-research`, `accepted`,
-`rejected` or `deferred`.
+record: one tagged, dated row with an explicit status in the project's design decision register, as
+[DDR-FORMAT.md](./DDR-FORMAT.md) sets out.
 
 When such a rule crystallises, hand it to the `design-decision` skill rather than writing it here. It
 routes the decision to the register, a term back to `GLOSSARY.md` and an action or experiment to the
-tracker, and it makes sure every `proposed`, `in-research` or `deferred` row names the tracker
-issue that will settle it. The row format and vocabularies are in [DDR-FORMAT.md](./DDR-FORMAT.md).
-A decision that passes the ADR test gets an ADR in `docs/adr/`, with its tags in the front matter,
-and no row: the register holds DDRs only, and a filter reads both. A DDR row may name related ADRs in
-its `adrs` column.
-
-The register lives at `docs/ddr/register.csv` unless the project's `docs/agents/domain.md` names
-another place. If the project has none, ask before creating one.
+tracker. A decision that passes the ADR test gets an ADR in `docs/adr/`, with its tags in the front
+matter, and no row: the register holds DDRs only, and a filter reads both. If the project has no
+register, ask before creating one.

@@ -28,6 +28,7 @@ CONFIG = {
         "columns": {
             "id": "ID", "feedback": "Feedback", "status": "Status", "response": "Response",
             "priority": "Priority", "owner": "Assigned to", "issue": "Tracker issue", "tester": "Tester",
+            "waiting_on": "Waiting on", "size": "Size", "updated": "Last updated",
         },
     },
     "release_notes": RELEASE_NOTES,
@@ -44,6 +45,7 @@ FULL_CONFIG = {
         "columns": {
             "id": "UID", "date": "Date", "tester": "Tester", "type": "Type", "reference": "Booking ID", "feedback": "Feedback",
             "links": "Links", "status": "Status", "response": "Response", "priority": "Priority", "owner": "Assigned to", "issue": "Tracker issue",
+            "waiting_on": "Waiting on", "size": "Size", "updated": "Last updated",
         },
     },
     "statuses": {"open": "Open", "in_progress": "In progress", "built": "Built", "closed": "Closed"},
@@ -57,7 +59,7 @@ def build(folder: Path) -> Path:
     sheet.title = "Feedback Log"
     book.create_sheet("Names")
     sheet.append(["UAT feedback"])
-    sheet.append(["Feedback", "ID", "Status", "Response", "Priority", "Assigned to", "Tracker issue", "Tester"])
+    sheet.append(["Feedback", "ID", "Status", "Response", "Priority", "Assigned to", "Tracker issue", "Tester", "Waiting on", "Size", "Last updated"])
     sheet.append(["Price wrong", "ID_4", "Open", "Earlier note", 1, "B", None, "Eli Example"])
     sheet.append(["Map missing", None, None, None, 2, "B", "https://tracker/ENG-1", "Ella Example"])
     sheet.append([None, None, None, None, None, None, None, None])
@@ -107,11 +109,30 @@ def main() -> None:
         assert (cell(workbook, "B4"), cell(workbook, "B6")) == ("ID_5", "ID_6")
 
         # A response goes on top, signed and dated, with the earlier note kept below
-        result = run(folder, "write", *base, "--id", "ID_4", "--status", "In progress", "--response", "Found the cause", "--by", "SE")
+        # A response without --waiting-on is refused and nothing is saved
+        result = run(folder, "write", *base, "--id", "ID_4", "--response", "Found the cause", "--by", "SE")
+        assert "A response needs --waiting-on" in result.stderr and cell(workbook, "D3") == "Earlier note", result.stderr
+        result = run(folder, "write", *base, "--id", "ID_4", "--status", "In progress", "--response", "Found the cause", "--by", "SE", "--waiting-on", "Eli Example")
         assert result.returncode == 0, result.stderr
         today = date.today()
         assert cell(workbook, "D3") == f"- {today.day} {today:%b}, SE - Found the cause\nEarlier note"
         assert cell(workbook, "C3") == "In progress"
+        # Every write names who acts next when asked and stamps the row with today
+        assert (cell(workbook, "I3"), cell(workbook, "K3")) == ("Eli Example", datetime.combine(today, datetime.min.time()))
+
+        # A waiting-on that is neither an owner code nor a tester's name is refused
+        result = run(folder, "write", *base, "--id", "ID_4", "--waiting-on", "Eli Exampel")
+        assert "is neither an owner code nor a name" in result.stderr and cell(workbook, "I3") == "Eli Example", result.stderr
+
+        # A config without the new columns stops before reading the sheet
+        old = json.loads((folder / "config.json").read_text())
+        del old["sheet"]["columns"]["size"]
+        (folder / "old_config.json").write_text(json.dumps(old))
+        assert "lacks ['size']" in run(folder, "rows", "old_config.json", "feedback.xlsx", "--owner", "all").stderr
+
+        # A size is written as given; one outside S, M and L is refused
+        assert run(folder, "write", *base, "--id", "ID_4", "--size", "L").returncode == 0 and cell(workbook, "J3") == "L"
+        assert run(folder, "write", *base, "--id", "ID_4", "--size", "XL").returncode != 0 and cell(workbook, "J3") == "L"
 
         # An unknown status is refused and nothing is saved
         result = run(folder, "write", *base, "--id", "ID_4", "--status", "Done")
@@ -138,7 +159,10 @@ def main() -> None:
         book.save(workbook)
 
         # rows --open leaves out the closed row and keeps the in-progress and open rows
+        # Closing a row clears who it waits on
+        assert run(folder, "write", *base, "--id", "ID_5", "--waiting-on", "B").returncode == 0 and cell(workbook, "I4") == "B"
         assert run(folder, "write", *base, "--id", "ID_5", "--status", "Closed").returncode == 0
+        assert cell(workbook, "I4") is None
         open_rows = [json.loads(line)["feedback"] for line in run(folder, "rows", *base, "--open", "--owner", "all").stdout.splitlines()]
         assert open_rows == ["Price wrong", "Logo blurry"], open_rows
 
@@ -239,8 +263,9 @@ def main() -> None:
             "--status", "Open", "--priority", "1", "--owner", "B", "--feedback", "Map missing",
         )
         assert result.returncode == 0, result.stderr
-        added = [cell(fresh, coordinate) for coordinate in ("A5", "B5", "D5", "F5")]
-        assert added == ["ID_2", datetime.combine(date.today(), datetime.min.time()), "Bug", "Map missing"], added
+        added = [cell(fresh, coordinate) for coordinate in ("A5", "B5", "D5", "F5", "O5")]
+        midnight = datetime.combine(date.today(), datetime.min.time())
+        assert added == ["ID_2", midnight, "Bug", "Map missing", midnight], added
 
         # new's dropdowns survived the writes through Excel
         assert len(openpyxl.load_workbook(fresh)["Feedback Log"].data_validations.dataValidation) == dropdowns

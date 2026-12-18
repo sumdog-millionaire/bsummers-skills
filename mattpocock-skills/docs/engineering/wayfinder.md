@@ -58,7 +58,7 @@ Research is the only exception to *one ticket per session*.
 
 | Map | Run by | Ends in |
 | --- | --- | --- |
-| **Project map** | The design lead, who does most of the design | The delivery plan: milestones with dates, the interfaces between the parts they build (as ADRs), a first pass of issues in each, and the client decisions the plan already names |
+| **Project map** | The design lead, who does most of the design | The delivery plan: milestones with dates, the interfaces between the parts they build (as ADRs), a first pass of issues in each, the client decisions the plan already names, and the key dates when the client sees each part |
 | **Milestone map** | The milestone's design owner | That milestone's issues, refined, with their DDRs left proposed |
 
 On a team, a colleague can **review** a milestone map: one comment of numbered changes, one reply accepting or rejecting each, and only what is still disputed goes to a joint session. Once two or more milestone maps exist, every session first runs a **check** for contradictions, work done twice and broken interfaces across milestones. A solo project never needs review, and a small one needs only the project map.

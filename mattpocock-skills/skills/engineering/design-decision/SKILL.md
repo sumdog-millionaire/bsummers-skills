@@ -36,20 +36,10 @@ area list in [taxonomy.json](../domain-modeling/taxonomy.json). Read both before
 
 ## Project declaration
 
-The skill is the method; the project supplies the places, and they are fixed defaults, as the ADR
-folder is:
-
-- the **register**, `docs/ddr/register.csv`, with its `project_taxonomy.json` beside it;
-- the **client decision register**, `docs/cdr/register.csv`, in a project with a client who signs off
-  decisions;
-- the **glossary**, `GLOSSARY.md`;
-- the **ADR folder**, `docs/adr/`;
-- the **tracker** and its conventions, in `docs/agents/issue-tracker.md`;
-- the **values file**, the project's design rulebook (such as `DESIGN.md`), when it has one, named in
-  `docs/agents/domain.md`.
-
-Where a project keeps a record somewhere else, `docs/agents/domain.md` says so. These places are never
-named in `CLAUDE.md` or `AGENTS.md`, whose `## Agent skills` block only points at `docs/agents/`.
+The skill is the method; the project supplies the places. The records sit at the fixed defaults
+`domain-modeling` lists in its "File structure", or where `docs/agents/domain.md` names; the tracker's
+conventions are in `docs/agents/issue-tracker.md`. These places are never named in `CLAUDE.md` or
+`AGENTS.md`, whose `## Agent skills` block only points at `docs/agents/`.
 
 If the project has no register or no tracker set up, ask the user before writing anything
 (`setup-matt-pocock-skills` sets both up). Do not create a register without their go.
@@ -84,6 +74,7 @@ Decide where the thing belongs before writing anything. One place per thing; the
 |---|---|
 | A decision on how a part is built or behaves: several approaches, one locked | A row in the register |
 | A decision the client makes, or must make, and the team builds to | A CDR in the client decision register (see "Client decisions") |
+| Something the client will be shown to review, or a change to when | A key date (see "Client decisions") |
 | A decision about the product as a whole (its purpose, its audience, a founding concept), or one you would pay to undo | An ADR in `docs/adr/`, via `domain-modeling`, with its tags in the front matter and no row |
 | A term | The glossary, via `domain-modeling` |
 | A change to the design rulebook | The values file, and only when the user has set out to change that rulebook |
@@ -165,9 +156,14 @@ no id: code comments never cite a DDR, an ADR or a tracker issue.
 ## Client decisions
 
 A CDR records a decision the client owns: one the team could not change without asking them. Read
-[CDR-FORMAT.md](../domain-modeling/CDR-FORMAT.md) and follow it; steps 1 and 3 to 6 apply as for a
-DDR. Write the row as soon as the need is known, as `open`, not when the client decides: an open row
-is what shows everyone the decision is still owed.
+[CDR-FORMAT.md](./CDR-FORMAT.md) and follow it. Steps 1, 5 and 6 apply as for a DDR; check, number and
+supersede as the format says, and never delete a row, since the register is the client's history.
+Write the row as soon as the need is known, as `open`, not when the client decides: an open row is
+what shows everyone the decision is still owed.
+
+Key dates, what the client will be shown to review and when, are rows in `docs/cdr/key_dates.csv`, as
+[KEY-DATES-FORMAT.md](./KEY-DATES-FORMAT.md) sets out. Draft them with the delivery plan. A delivery
+date moving, or a deliverable delivered or reviewed, is an edit to its row.
 
 ## 6. Report
 

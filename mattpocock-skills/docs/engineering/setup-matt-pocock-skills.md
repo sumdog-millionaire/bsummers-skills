@@ -23,7 +23,7 @@ It writes into the repo you run it in:
 | `triage-labels.md` | `docs/agents/`, only when the `triage` skill is installed |
 | `records.json`, which tells the plugin's hooks which record files to keep on `main` | `docs/agents/` |
 | `project_taxonomy.json`, the project's parts that decision records are tagged by | `docs/ddr/` |
-| `register.csv`, the client decision register, header only, when a client signs off decisions | `docs/cdr/` |
+| `register.csv`, the client decision register, and `key_dates.csv`, what the client reviews and when, headers only, when a client signs off decisions | `docs/cdr/` |
 | An `## Agent skills` block | whichever of `CLAUDE.md` or `AGENTS.md` already exists |
 
 You commit all of it as markdown. There is no user-level or global mode. The config lives in the repo, so every repo gets its own copy.
@@ -38,7 +38,7 @@ It starts each section with the recommended answer, and skips any question its e
 | **Triage labels** | keep the five canonical names (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) | only if the `triage` skill is installed |
 | **Domain docs** | single-context: one `GLOSSARY.md` plus `docs/adr/` and `docs/ddr/register.csv` at the root | only if it finds several bounded contexts, and then it offers a multi-context `GLOSSARY-MAP.md` |
 | **Project taxonomy** | the few big parts the project is built from, as its people talk about them, each with a one-line definition | always, so you can cut and rename the list |
-| **Client decisions** | a client decision register, when a client signs off decisions on the project | always |
+| **Client decisions** | a client decision register and key dates, plus a short checklist to agree at the start (one communication channel, process mapping with several users, the client's developers in from UAT, what matters on each screen), when a client signs off decisions on the project | always |
 
 The tracker options:
 
