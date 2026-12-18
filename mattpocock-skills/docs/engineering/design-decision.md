@@ -6,6 +6,8 @@ The two records differ in what they are about, not in size. **An ADR records wha
 
 The register is a CSV because its value is in being filtered: every unbuilt `must`, every `high` risk row, everything in one area, in one sort. It holds DDRs only. An ADR carries the same tags in its own front matter, so one filter reads both, and a row names the ADRs it relates to in its `adrs` column.
 
+On a client project it also keeps **CDRs** (client decision records) in `docs/cdr/register.csv`: the decisions the client owns, written when the need is known, with the people who decide agreed first. A CDR is never rewritten; a change is a new row that supersedes it, so the register keeps every decision's history.
+
 ## When to reach for it
 
 It runs underneath a grilling more often than on its own. [grill-with-docs](https://aihero.dev/skills-grill-with-docs) and [wayfinder](https://aihero.dev/skills-wayfinder) load it beside [domain-modeling](https://aihero.dev/skills-domain-modeling), and it writes a row the moment a question closes with a choice. Type `/design-decision` directly when a review round, a stakeholder or a product owner settles something that needs writing down before it is built.
@@ -14,6 +16,7 @@ It runs underneath a grilling more often than on its own. [grill-with-docs](http
 | --- | --- |
 | "The section heading pins level with its sibling" was agreed in a call | `design-decision`: a row, written before the edit that builds it |
 | You chose a package, a module boundary or a logging rule | `design-decision`: a row naming the alternatives that lost |
+| The client must decide something, has decided it, or changed their mind | `design-decision`: a CDR in `docs/cdr/register.csv` |
 | The decision is about the product as a whole: its purpose, its audience, a founding concept | [domain-modeling](https://aihero.dev/skills-domain-modeling): an ADR in `docs/adr/`, and no row |
 | The choice would cost real money or time to undo | [domain-modeling](https://aihero.dev/skills-domain-modeling): an ADR in `docs/adr/`, tagged in its front matter, and no row |
 | A new word settled | [domain-modeling](https://aihero.dev/skills-domain-modeling): the glossary |

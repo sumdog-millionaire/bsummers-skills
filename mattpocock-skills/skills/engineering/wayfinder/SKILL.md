@@ -1,6 +1,6 @@
 ---
 name: wayfinder
-description: Plan a huge chunk of work (more than one agent session can hold) as a shared map of decision tickets on your issue tracker, and resolve them one at a time until the way to the destination is clear.
+description: Plan a huge chunk of work (more than one agent session can hold) as a shared map of decision tickets on your issue tracker, resolve them one at a time until the way to the destination is clear, and end with the delivery plan of milestones and issues.
 disable-model-invocation: true
 ---
 
@@ -11,6 +11,10 @@ The destination varies per effort, and naming it is the first act of charting: i
 ## Plan, don't do
 
 Wayfinder is **planning** by default: each ticket resolves a decision, and the map is done when the way is clear, with nothing left to decide before someone goes and does the thing. The pull to just do the work is usually the signal you've reached the edge of the map and it's time to hand off. An effort can override this in its **Notes**, carrying execution into the map itself, but absent that, produce decisions, not deliverables.
+
+## Two levels of map
+
+A **project map**'s destination always includes the **delivery plan** (milestones and their issues): once its way is clear, its last step drafts that plan. Each milestone can then get its own **milestone map**, which refines its issues; a small effort needs only the project map. Read [DELIVERY-PLAN.md](./DELIVERY-PLAN.md) when drafting the plan, charting a milestone map, running `review` or `check`, and at the start of any session once two or more milestone maps exist.
 
 ## Refer by name
 
@@ -102,11 +106,13 @@ Ruling something out of scope is a scoping act, not a step on the route. When a 
 
 ## Invocation
 
-Two modes. Either way, **never resolve more than one ticket per session**, with the exception of research tickets.
+Two modes, plus `review` and `check` in [DELIVERY-PLAN.md](./DELIVERY-PLAN.md). Either way, **never resolve more than one ticket per session**, with the exception of research tickets.
 
 ### Chart the map
 
-User invokes with a loose idea.
+User invokes with a loose idea, or with a milestone to chart its milestone map (see [DELIVERY-PLAN.md](./DELIVERY-PLAN.md)).
+
+**Breadth is checked, not assumed.** A project map's Notes carry a coverage frame: the brief clause by clause, plus a fixed list of the effort's aspects (for a software tool: data, design, each user-facing surface, LLM use, integration, security and access, deployment, testing, acceptance testing, training, handover, commercials and risk, client dependencies). Every session ends by asking the user one breadth question naming any aspect with nothing under it, and the delivery plan is drafted only after a full breadth review against the frame, because depth on one thread never shows the aspect nobody has touched.
 
 1. **Name the destination.** Call the Skill tool three times, for "grilling", "domain-modeling" and "design-decision", to pin down what this map is finding its way to: the spec, decision, or change. The destination fixes the scope, so it's settled first.
 2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** (the way to the destination is already clear, the whole journey small enough for one session), you don't need a map. Stop and ask the user how they'd like to proceed.

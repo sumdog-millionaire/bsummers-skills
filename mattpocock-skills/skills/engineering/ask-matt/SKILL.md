@@ -45,7 +45,7 @@ A starting situation that generates work, then merges onto the main flow.
 
 - **Bugs and requests piling up** → **`/triage`**. It moves issues through triage roles and produces agent-ready issues, which **`/implement`** later picks up.
 
-  Triage is only for issues **you didn't create**: bug reports, incoming feature requests, anything that arrives raw. Tickets that `/to-tickets` produced are already agent-ready, so **don't triage them**. The exception is **`/triage sweep`**, the periodic clean-up of the whole tracker: it proposes closing what is done, obsolete or duplicated, and applies only what you approve.
+  Triage is only for issues **you didn't create**: bug reports, incoming feature requests, anything that arrives raw. Tickets that `/to-tickets` produced need no triage, so **don't triage them**. The exception is **`/triage sweep`**, the periodic clean-up of the whole tracker: it proposes closing what is done, obsolete or duplicated, and applies only what you approve.
 
 - **Choosing what to work on next** → **`/task-prioritisation`**. It builds one colour-coded table of every open issue and the last week's finished ones, for the call where you agree priorities; you set priority, owner and the queue on the page, and it writes them back to the tracker.
 
@@ -55,7 +55,7 @@ A starting situation that generates work, then merges onto the main flow.
 
 - **A huge, foggy effort: a greenfield project or a huge feature build, too big for one session** → **`/wayfinder`**, the most cognitively demanding flow here. When the way from here to the destination isn't visible yet, it charts a **shared map** of **decision tickets** on the issue tracker and resolves them one at a time, producing **decisions, not deliverables**, until the fog is pushed back and the way is clear. Where **`/grill-with-docs`** sharpens an idea you can hold in one session, wayfinder is for the idea you can't, and it's slower and denser, so save it for exactly that, never a well-scoped feature.
 
-  When the map clears, **it hands off, it doesn't build**: merge onto the main flow at **`/to-spec`**, which collapses the map's linked decisions into a buildable plan, then `/to-tickets` and `/implement` as usual. Looping the map straight into `/implement` skips that collapse and throws the linked detail away, so go straight to `/implement` only when the effort turned out genuinely small.
+  When the map clears, **it hands off, it doesn't build**: its last step is a **delivery plan** of milestones and issues, and `/implement` takes those one at a time. An issue too big for one build goes through `/to-spec` and `/to-tickets`.
 
 ## Codebase health
 

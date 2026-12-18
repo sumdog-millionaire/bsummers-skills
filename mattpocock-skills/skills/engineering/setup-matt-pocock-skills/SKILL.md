@@ -44,7 +44,8 @@ Default posture: these skills were designed for GitHub. If a `git remote` points
 - **GitHub**: issues live in the repo's GitHub Issues (uses the `gh` CLI)
 - **GitLab**: issues live in the repo's GitLab Issues (uses the [`glab`](https://gitlab.com/gitlab-org/cli) CLI)
 - **Local markdown**: issues live as files under `.scratch/<feature>/` in this repo (good for solo projects or repos without a remote)
-- **Other** (Jira, Linear, etc.): ask the user to describe the workflow in one paragraph; the skill will record it as freeform prose
+- **Linear**: issues live in a Linear project, with milestones as the delivery plan (uses the Linear MCP tools). Ask for the team, project and issue key
+- **Other** (Jira, etc.): ask the user to describe the workflow in one paragraph; the skill will record it as freeform prose
 
 Record the choice in `docs/agents/issue-tracker.md`. The GitHub and GitLab templates carry a "PRs as a request surface" flag, defaulted **off**. Leave it off: a user who wants external PRs in the triage queue can flip the flag in the file later.
 
@@ -65,6 +66,8 @@ Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSS
 Then ask for the **project taxonomy**: the few big parts the project is built from as its people talk about them (the main screen, an admin screen, a data import, the emails it sends), each with a one-line definition. Propose a list from what exploration found and let the user cut and rename it; do not slice the product by data entity. Write it as `docs/ddr/project_taxonomy.json` beside the register ([DDR-FORMAT.md](../domain-modeling/DDR-FORMAT.md), "The project taxonomy").
 
 If the project has a design rulebook (a `DESIGN.md` or similar values file), write its path into `docs/agents/domain.md`. Any record kept away from its default path is named there too, and never in `CLAUDE.md` or `AGENTS.md`.
+
+Then ask whether a client signs off decisions on this project. If so, create `docs/cdr/register.csv` with the header row from [CDR-FORMAT.md](../domain-modeling/CDR-FORMAT.md) and list it in `records.json`.
 
 Then write **`docs/agents/records.json`**, which only the sync hooks read: `paths` (every record file and folder), `register` and `adrs`. Once it is on `main`, the hooks keep the records on `main` for every branch.
 
@@ -120,6 +123,7 @@ Then write the docs files using the seed templates in this skill folder as a sta
 - [issue-tracker-github.md](./issue-tracker-github.md): GitHub issue tracker
 - [issue-tracker-gitlab.md](./issue-tracker-gitlab.md): GitLab issue tracker
 - [issue-tracker-local.md](./issue-tracker-local.md): local-markdown issue tracker
+- [issue-tracker-linear.md](./issue-tracker-linear.md): Linear issue tracker, filled in with the team, project and key
 - [triage-labels.md](./triage-labels.md): label mapping (only if `triage` is installed)
 - [domain.md](./domain.md): domain doc consumer rules + layout
 

@@ -7,6 +7,7 @@ How the engineering skills should consume this repo's domain documentation when 
 - **`GLOSSARY.md`** at the repo root, or
 - **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
 - **`docs/adr/`** and **`docs/ddr/register.csv`**: read the ADRs and DDRs that touch the area you're about to work in. ADRs and DDRs always travel together: wherever you read, respect, cite or flag one, do the same for the other. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- **`docs/cdr/register.csv`**, when the project has a client: the client's decisions, which bind the build like an accepted DDR.
 - **The design rulebook** (the values file, such as `DESIGN.md`), when the project has one: setup writes its path here.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. `/domain-modeling` creates `GLOSSARY.md` and `docs/adr/` lazily; `/design-decision` asks before creating the register.
@@ -23,6 +24,7 @@ Single-context repo (most repos):
 │   └── 0002-postgres-for-write-model.md
 ├── docs/ddr/register.csv
 ├── docs/ddr/project_taxonomy.json
+├── docs/cdr/register.csv
 ├── docs/agents/records.json
 └── src/
 ```

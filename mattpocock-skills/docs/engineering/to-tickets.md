@@ -14,9 +14,9 @@ You invoke this by typing `/to-tickets`. The [agent](https://www.aihero.dev/ai-c
 | The plan is only in the conversation, never written up | `/to-tickets` reads the thread directly, no spec needed |
 | The whole change fits in one context window | [implement](https://aihero.dev/skills-implement), skip the tickets |
 | Nothing is decided yet | [grill-with-docs](https://aihero.dev/skills-grill-with-docs), then [to-spec](https://aihero.dev/skills-to-spec) |
-| A [wayfinder](https://aihero.dev/skills-wayfinder) map has cleared | [to-spec](https://aihero.dev/skills-to-spec) first, to collapse the map, then `/to-tickets` |
+| One issue from a [wayfinder](https://aihero.dev/skills-wayfinder) delivery plan proves too big for one build | [to-spec](https://aihero.dev/skills-to-spec) on that issue, then `/to-tickets` |
 
-Tickets that `to-tickets` produced are agent-ready by construction. Don't run [triage](https://aihero.dev/skills-triage) over them. Triage is for work that arrived from someone else.
+Don't run [triage](https://aihero.dev/skills-triage) over the tickets `to-tickets` produced. Triage is for work that arrived from someone else.
 
 ## Prerequisites
 
@@ -40,6 +40,8 @@ The edges are the point of the artifact. They work in two ways, depending on the
 | A real tracker (GitHub, Linear) | Native blocking links, or sub-issues where the tracker has them | Any ticket whose blockers are done is on the **frontier** and can be grabbed |
 
 The edges live in the ticket either way, and they are the only place the order lives: a new ticket can point at tickets already open, slotting into the existing chain. The tracker only decides whether anything can act on them in parallel. `to-tickets` produces the artifact; running it (one session at a time, or a fleet) is your job, not the skill's.
+
+Where the tracker has milestones, each ticket goes in one with one work-type label, and tickets are kept about even in size, because a milestone's progress counts each ticket equally.
 
 Before it publishes, it also searches the tickets already open for any the new ones duplicate, overlap or make obsolete, and proposes closing, merging or re-linking each alongside the breakdown, so the tracker stays true as it grows.
 

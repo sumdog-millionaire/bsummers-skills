@@ -1,6 +1,6 @@
 ---
 name: design-decision
-description: "Record a decision below the ADR bar, settled or still proposed, as a DDR (design decision record), one row in the project's decision register, before it is built. Use when a choice between approaches is settled in conversation, in any grilling or in a review round, or the user says \"record that\", \"DDR\" or \"add it to the register\"."
+description: "Record a design decision as a DDR, or a client's decision as a CDR, in the project's register before it is built. Use when a choice between approaches is settled, when a client decision is needed, made or changed, or when the user says \"record that\", \"DDR\", \"CDR\" or \"add it to the register\"."
 ---
 
 # Design decision
@@ -40,6 +40,8 @@ The skill is the method; the project supplies the places, and they are fixed def
 folder is:
 
 - the **register**, `docs/ddr/register.csv`, with its `project_taxonomy.json` beside it;
+- the **client decision register**, `docs/cdr/register.csv`, in a project with a client who signs off
+  decisions;
 - the **glossary**, `GLOSSARY.md`;
 - the **ADR folder**, `docs/adr/`;
 - the **tracker** and its conventions, in `docs/agents/issue-tracker.md`;
@@ -81,6 +83,7 @@ Decide where the thing belongs before writing anything. One place per thing; the
 | It is | Home |
 |---|---|
 | A decision on how a part is built or behaves: several approaches, one locked | A row in the register |
+| A decision the client makes, or must make, and the team builds to | A CDR in the client decision register (see "Client decisions") |
 | A decision about the product as a whole (its purpose, its audience, a founding concept), or one you would pay to undo | An ADR in `docs/adr/`, via `domain-modeling`, with its tags in the front matter and no row |
 | A term | The glossary, via `domain-modeling` |
 | A change to the design rulebook | The values file, and only when the user has set out to change that rulebook |
@@ -158,6 +161,13 @@ no id: code comments never cite a DDR, an ADR or a tracker issue.
   question, the options with the recommendation and its date, the id, and a done-when that names the
   decision. Show the draft and wait for the user's go. The link runs both ways: `settled_by` carries the
   identifier and the issue body names the DDR ("Register: D132").
+
+## Client decisions
+
+A CDR records a decision the client owns: one the team could not change without asking them. Read
+[CDR-FORMAT.md](../domain-modeling/CDR-FORMAT.md) and follow it; steps 1 and 3 to 6 apply as for a
+DDR. Write the row as soon as the need is known, as `open`, not when the client decides: an open row
+is what shows everyone the decision is still owed.
 
 ## 6. Report
 
