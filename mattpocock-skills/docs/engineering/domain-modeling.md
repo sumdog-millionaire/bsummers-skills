@@ -88,6 +88,7 @@ No, and there is no plan for a skill that does. A domain language you do not und
 - `GLOSSARY.md` changes **during** the conversation, not in a burst at the end.
 - It refuses to write an ADR for something you could undo tomorrow, and says which of the three tests failed.
 - New entries define what a thing *is* in one or two sentences and name the words you are giving up under `_Avoid_`.
+- Someone who missed the conversation can read a record or a ticket on its own and say what to build.
 - It quotes your code back at you when your code and your sentence disagree.
 - `GLOSSARY.md` gets shorter as often as it gets longer.
 

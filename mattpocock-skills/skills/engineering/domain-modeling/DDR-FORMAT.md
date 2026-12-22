@@ -46,8 +46,8 @@ quote or a newline can never shift the columns.
 | `built_prototype` | `yes`, `partial`, `no` |
 | `built_production` | `yes`, `partial`, `no` |
 | `decided` | The date of the decision, ISO `YYYY-MM-DD` |
-| `statement` | The rule: one or two plain present-tense sentences, no implementation detail beyond what the rule needs |
-| `why` | The observation or trade-off that produced it, one or two sentences |
+| `statement` | The rule, in plain present-tense sentences that stand alone ("Write every record to stand alone" in [SKILL.md](./SKILL.md)). No implementation detail beyond what the rule needs. A rejected row says what is not done |
+| `why` | The observation or trade-off that produced it, explained in full, or that no reason was recorded |
 | `alternatives` | The other approaches seriously considered, and why each lost. Required |
 | `tracker_issue` | Where the discussion happened, by identifier (`ENG-134`); semicolon-separated if several |
 | `settled_by` | The tracker issue that will settle a `proposed`, `in-research` or `deferred` row. Empty on settled rows |
@@ -59,7 +59,7 @@ Semicolons separate list values, so a list reads clearly in a cell and splits in
 
 `alternatives` is required because it is what makes a row a decision: an empty one means either the
 row is not a DDR or the reasoning was lost. Rows decided before 17 October 2026 are exempt and are
-not back-filled.
+not back-filled. On a rejected row it holds the proposal that was turned down.
 
 There is no `consequences` column: a decision with real consequences to record usually wants an ADR.
 There is no detail file. A row is the whole record.

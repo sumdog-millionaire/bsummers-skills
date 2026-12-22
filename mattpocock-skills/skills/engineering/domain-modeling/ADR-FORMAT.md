@@ -17,10 +17,10 @@ project_taxonomy: billing
 
 # {Short title of the decision}
 
-{1-3 sentences: what's the context, what did we decide, and why.}
+{What's the context, what did we decide, and why, for a reader who missed the conversation.}
 ```
 
-That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
+That's it. An ADR can be a single paragraph, as long as it stands alone ("Write every record to stand alone" in [SKILL.md](./SKILL.md)). The value is in recording *that* a decision was made and *why*, not in filling out sections.
 
 The front matter is required, because the records check reads it. `status` is `proposed`, `accepted` or `deprecated`. `area`, `sub_area` and `project_taxonomy` are the same tags a register row carries ([DDR-FORMAT.md](./DDR-FORMAT.md), "Tags"); `project_taxonomy` is semicolon-separated and may be left out when the ADR touches no part in particular.
 

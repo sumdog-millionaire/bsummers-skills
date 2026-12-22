@@ -27,9 +27,9 @@ Nineteen, in this order. **Every field is double-quoted, always**, as in the DDR
 | `status` | `open`, `decided`, `superseded` |
 | `raised` | `planned`: named in the plan at the start. `requested`: raised by the client along the way |
 | `subject` | What it is about, in the client's words |
-| `question` | The decision needed, as one question |
+| `question` | The decision needed, as one question the client can answer without having been in the discussion |
 | `options` | Each option and its effect, including any effect on timeline and fees |
-| `recommendation` | The team's recommended option and why, in a sentence |
+| `recommendation` | The team's recommended option and why |
 | `deciders` | A JSON list of `{"name": ..., "role": ...}`, filled in once the client has agreed who decides; `[]` until then |
 | `decide_by` | The date the decision locks, ISO `YYYY-MM-DD` |
 | `decision` | What the client chose |

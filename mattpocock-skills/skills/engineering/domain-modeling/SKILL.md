@@ -126,3 +126,24 @@ routes the decision to the register, a term back to `GLOSSARY.md` and an action 
 tracker. A decision that passes the ADR test gets an ADR in `docs/adr/`, with its tags in the front
 matter, and no row: the register holds DDRs only, and a filter reads both. If the project has no
 register, ask before creating one.
+
+### Write every record to stand alone
+
+A record, a ticket or a plan is read later by someone who was not in this conversation, usually an
+agent with nothing else to go on. Where the words allow two readings, that agent builds one of them
+and never knows there was another. So write for that reader, not for the user in front of you, who
+already knows what you mean:
+
+- **Say who does what, and where.** Not "newest first", but "on the orders screen, the list a clerk
+  sees is sorted by order date, newest first".
+- **Explain an idea where it first appears** in that record, unless the glossary defines it.
+- **Point at nothing the reader cannot find.** "As discussed", "the earlier design" and "section 2"
+  mean nothing later. Say what was decided, and name the file or the dated meeting.
+- **Word a rejected option as what is not done.** "Refunds are handled in the app", marked rejected,
+  reads as a rule to anyone who misses the status.
+- **Leave no gap hidden.** Where the reader would have to guess what to build, ask the user before
+  you write. Where no reason was given, write that none was recorded: a plausible one you supply
+  will be trusted.
+
+Then read it back as if you had joined the project today, with only the glossary open: could you build
+exactly one thing from it? Length follows from that test. Cut repetition, never an explanation.

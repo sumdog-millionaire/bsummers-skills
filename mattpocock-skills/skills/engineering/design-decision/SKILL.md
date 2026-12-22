@@ -112,9 +112,10 @@ source to fill a cell.
   `yes` is the user's alone, with "signed off <surface>
   <date>" added to `why`.
 - **`decided`**, the date in ISO form.
-- **`statement`**, the rule in one or two plain present-tense sentences. One rule per row: past about
-  600 characters it is several rules and wants splitting.
-- **`why`**, the observation or trade-off that produced it, in one or two sentences. A rule hiding in
+- **`statement`**, the rule in plain present-tense sentences, complete enough to build from without
+  this conversation, as `domain-modeling` says in "Write every record to stand alone". One rule per
+  row: past about 600 characters it is several rules and wants splitting.
+- **`why`**, the observation or trade-off that produced it, explained in full. A rule hiding in
   `why` belongs in the `statement` or its own row.
 - **`alternatives`**, required: the other approaches seriously considered and why each lost. If there
   were none, it is not a DDR.
@@ -150,7 +151,7 @@ no id: code comments never cite a DDR, an ADR or a tracker issue.
 
 ## 5. The tracker
 
-- Offer a one-line tracker comment on the issue citing the id ("Recorded as D107: …"). Writing to the
+- Offer a tracker comment on the issue with the id and the row's `statement` ("Recorded as D107: …"). Writing to the
   tracker is an external step: state what will be posted and wait for the user's go unless they have
   already asked for the tracker update in this conversation.
 - For a `proposed`, `in-research` or `deferred` row with no settling issue, search the project's issues
@@ -178,21 +179,23 @@ replaced. Never report a row by its id alone.
 
 **Example**
 
-Conversation: the user rejects the fade beneath a pinned section heading and asks for the heading to
-be solid from the header's edge so released cards are never seen again.
+Conversation: on a checkout page, each section's heading stays pinned while its cards scroll. The user
+rejects the fade under the heading and asks for it to be solid, "so we never see them again".
 
 Row written (line wrapped here; it is one line in the file):
 
 ```csv
 "D99","accepted","frontend","presentation","layout","checkout","should","medium","partial","no",
-"2026-03-16","The pinned section heading sits at the header's bottom edge, level with its sibling
-heading, with a solid background from the header to the docked card top; a released card passes
-behind it and is not seen again.","Cards had reappeared above the label through a 16px gap.","D62 put a
-fade beneath the heading; dropped because it fogged the cards.","ENG-134","","D62","",""
+"2026-03-16","On the checkout page, a section's heading stays pinned directly under the page header while
+the cards in that section scroll. The pinned heading has a solid background, so a card that scrolls up
+behind it cannot be seen.","A 16px gap between the page header and the pinned heading let cards show
+through as they scrolled past.","A fade under the pinned heading, so that cards disappeared gradually
+(D62, now deleted). Dropped because it also blurred the cards still being read.","ENG-134","","D62","",""
 ```
 
-Report: "D99, the pinned section heading sits solid at the header's edge: accepted, presentation /
-layout, checkout, should / medium, built partial in the prototype; replaces D62, the earlier fade, now deleted."
+Report: "D99, on the checkout page the pinned section heading is solid, so cards scrolling behind it are
+hidden: accepted, presentation / layout, checkout, should / medium, built partial in the prototype;
+replaces D62, the fade under the heading, now deleted."
 
 ## What this skill does not do
 
