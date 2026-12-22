@@ -46,8 +46,8 @@ quote or a newline can never shift the columns.
 | `built_prototype` | `yes`, `partial`, `no` |
 | `built_production` | `yes`, `partial`, `no` |
 | `decided` | The date of the decision, ISO `YYYY-MM-DD` |
-| `statement` | The rule, in plain present-tense sentences that stand alone ("Write every record to stand alone" in [SKILL.md](./SKILL.md)). No implementation detail beyond what the rule needs. A rejected row says what is not done |
-| `why` | The observation or trade-off that produced it, explained in full, or that no reason was recorded |
+| `statement` | The rule. Aim for one to three plain present-tense sentences that stand alone ("Write every record to stand alone" in [SKILL.md](./SKILL.md)). No implementation detail beyond what the rule needs. A rejected row says what is not done |
+| `why` | The observation or trade-off that produced it, aiming for one to three sentences, or that no reason was recorded |
 | `alternatives` | The other approaches seriously considered, and why each lost. Required |
 | `tracker_issue` | Where the discussion happened, by identifier (`ENG-134`); semicolon-separated if several |
 | `settled_by` | The tracker issue that will settle a `proposed`, `in-research` or `deferred` row. Empty on settled rows |

@@ -17,7 +17,7 @@ project_taxonomy: billing
 
 # {Short title of the decision}
 
-{What's the context, what did we decide, and why, for a reader who missed the conversation.}
+{Aim for 1-3 sentences: what's the context, what did we decide, and why, for a reader who missed the conversation.}
 ```
 
 That's it. An ADR can be a single paragraph, as long as it stands alone ("Write every record to stand alone" in [SKILL.md](./SKILL.md)). The value is in recording *that* a decision was made and *why*, not in filling out sections.

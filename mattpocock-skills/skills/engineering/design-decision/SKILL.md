@@ -112,10 +112,10 @@ source to fill a cell.
   `yes` is the user's alone, with "signed off <surface>
   <date>" added to `why`.
 - **`decided`**, the date in ISO form.
-- **`statement`**, the rule in plain present-tense sentences, complete enough to build from without
-  this conversation, as `domain-modeling` says in "Write every record to stand alone". One rule per
-  row: past about 600 characters it is several rules and wants splitting.
-- **`why`**, the observation or trade-off that produced it, explained in full. A rule hiding in
+- **`statement`**, the rule in one to three plain present-tense sentences where possible, clear enough
+  to build from without this conversation, as `domain-modeling` says in "Write every record to stand
+  alone". One rule per row: past about 600 characters it is several rules and wants splitting.
+- **`why`**, the observation or trade-off that produced it, to the same length. A rule hiding in
   `why` belongs in the `statement` or its own row.
 - **`alternatives`**, required: the other approaches seriously considered and why each lost. If there
   were none, it is not a DDR.

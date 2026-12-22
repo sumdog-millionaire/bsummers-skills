@@ -146,4 +146,8 @@ already knows what you mean:
   will be trusted.
 
 Then read it back as if you had joined the project today, with only the glossary open: could you build
-exactly one thing from it? Length follows from that test. Cut repetition, never an explanation.
+exactly one thing from it?
+
+Keep it short: aim for one to three sentences in plain words, with no jargon. Clear comes from which
+words you choose, not from how many. Go past three only where the reader would otherwise have to
+guess.
