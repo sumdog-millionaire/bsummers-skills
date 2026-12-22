@@ -21,6 +21,7 @@ It runs underneath a grilling more often than on its own. [grill-with-docs](http
 | The choice would cost real money or time to undo | [domain-modeling](https://aihero.dev/skills-domain-modeling): an ADR in `docs/adr/`, tagged in its front matter, and no row |
 | A new word settled | [domain-modeling](https://aihero.dev/skills-domain-modeling): the glossary |
 | An action, an experiment or a check | The issue tracker, not a record |
+| A rule about the work around the product: the pipeline, branching, test set-up, how research is run | The project's docs or agent context file, or the tracker issue. Not a record |
 
 ## Prerequisites
 

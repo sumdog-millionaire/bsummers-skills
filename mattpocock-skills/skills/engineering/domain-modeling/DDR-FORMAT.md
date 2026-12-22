@@ -3,7 +3,9 @@
 A DDR (design decision record) is one row in the project's design decision register, held as a CSV
 at `docs/ddr/register.csv`. It records a choice where **there were several ways to approach something
 and the project is locking one**: how something acts, a coding style, a package. If there was only one
-sensible way, there is nothing to record.
+sensible way, there is nothing to record. A row is about the product being built: a rule about the
+work around it (the pipeline, branching, test set-up, how research is run) is not a DDR and goes in
+the project's docs, its agent context file or the tracker issue.
 
 A DDR and an ADR record the same kind of thing and carry the same tags, so there is one vocabulary to
 learn. They differ in what they are about, and breadth is not the test:
@@ -78,7 +80,7 @@ Three independent tags.
 | `frontend` | What the user sees and does |
 | `backend` | Services, pipelines, business logic |
 | `data` | Schemas, contracts, storage, what is collected and what is never selected |
-| `infra` | Deployment, CI, networking, logging, operations |
+| `infra` | Deployment, networking, logging, operations |
 | `architecture` | Cross-module structure below the ADR bar: ownership, seams, naming |
 | `content` | Wording that is neither screen nor pipeline: regulatory, brand, copy sources |
 | `system` | A rule that binds every layer |

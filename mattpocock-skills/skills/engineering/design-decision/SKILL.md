@@ -12,6 +12,11 @@ Losing one means the production build quietly differs from what was agreed. So e
 the project's **design decision register**, a CSV. A row is a DDR, a design decision record, with a
 `D99` identifier. If there was only one sensible way, there is no decision to record.
 
+A DDR is about the product being built. A rule about the work around it is not one: how the
+pipeline, the branches or the test suite are set up, or how research interviews are run. Such rows
+bury the product's decisions for everyone who filters the register. How the product itself is proved
+(what is tested, and against what) is still about the product.
+
 > **An ADR records what the product is and why, or a choice you would pay to undo. A DDR records how
 > something is built: a rule you would just change.**
 
@@ -73,6 +78,7 @@ Decide where the thing belongs before writing anything. One place per thing; the
 | It is | Home |
 |---|---|
 | A decision on how a part is built or behaves: several approaches, one locked | A row in the register |
+| A rule about the work around the product: the pipeline, branching, test set-up, how research is run | The project's docs or agent context file when it is a standing rule; the tracker issue when it is one piece of work. No row |
 | A decision the client makes, or must make, and the team builds to | A CDR in the client decision register (see "Client decisions") |
 | Something the client will be shown to review, or a change to when | A key date (see "Client decisions") |
 | A decision about the product as a whole (its purpose, its audience, a founding concept), or one you would pay to undo | An ADR in `docs/adr/`, via `domain-modeling`, with its tags in the front matter and no row |
