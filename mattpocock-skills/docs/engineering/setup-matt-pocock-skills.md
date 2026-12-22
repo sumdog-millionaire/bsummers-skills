@@ -26,7 +26,9 @@ It writes into the repo you run it in:
 | `register.csv`, the client decision register, and `key_dates.csv`, what the client reviews and when, headers only, when a client signs off decisions | `docs/cdr/` |
 | An `## Agent skills` block | whichever of `CLAUDE.md` or `AGENTS.md` already exists |
 
-You commit all of it as markdown. There is no user-level or global mode. The config lives in the repo, so every repo gets its own copy.
+You commit all of it. There is no user-level or global mode. The config lives in the repo, so every repo gets its own copy.
+
+The one thing kept outside the repo is your name. Every design decision record says who proposed it, and the name comes from git. Setup shows you the name git gives, and offers to set your full name when that is a login. Each person who writes records does this once on their own machine.
 
 ## The five decisions
 

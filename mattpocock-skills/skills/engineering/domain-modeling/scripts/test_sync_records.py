@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("sync_records.py")
-HEADER = '"id","status","layer","area","sub_area","project_taxonomy","priority","risk","built_prototype","built_production","decided","statement","why","alternatives","tracker_issue","settled_by","supersedes","superseded_by","adrs"\n'
+HEADER = '"id","status","layer","area","sub_area","project_taxonomy","priority","risk","built_prototype","built_production","decided","proposed_by","statement","why","alternatives","tracker_issue","settled_by","supersedes","superseded_by","adrs"\n'
 ADR = "---\nstatus: accepted\ndate: 2026-10-17\narea: structure\nsub_area: technology\n---\n\n# x\n"
 
 
@@ -31,6 +31,7 @@ def register(*rows: str) -> str:
             "no",
             "no",
             "2026-10-17",
+            "Ana Ruiz",
             statement,
             "",
             "the other way",
@@ -199,6 +200,35 @@ def check_replacing(base: Path, remote: Path, seed: Path, rows: list[str]) -> No
     run(replacer, "git", "merge", "-q", "records")
     count = commit_count(seed)
     assert "in conflict" in json.loads(hook("stop", replacer).stdout)["systemMessage"] and commit_count(seed) == count, "conflict markers never reach main"
+
+
+def without_proposer(text: str) -> str:
+    """The register as it was before it said who proposed each row."""
+    return text.replace('"proposed_by",', "").replace('"Ana Ruiz",', "")
+
+
+def check_columns(base: Path, remote: Path, seed: Path) -> None:
+    """A register written for other columns gives way to main's, or is refused when it holds a new row; a row must name its proposer."""
+    reg = "docs/ddr/register.csv"
+    current, count = on_main(seed, reg), commit_count(seed)
+    dated = clone(base, remote, "dated")
+    run(dated, "git", "checkout", "-q", "-b", "dated")
+    (dated / reg).write_text(without_proposer(current))
+    run(dated, "git", "commit", "-qam", "the register before the column was added")
+    for event in ("prompt", "stop"):
+        assert not hook(event, dated).stdout
+    assert (dated / reg).read_text() == current and commit_count(seed) == count, "an older copy with nothing new takes main's columns"
+
+    new_row = register("D90 new").removeprefix(HEADER)
+    (dated / reg).write_text(without_proposer(current + new_row))
+    notice = json.loads(hook("stop", dated).stdout)["systemMessage"]
+    assert "different columns" in notice and "D90" in notice and commit_count(seed) == count, "a new row in the older columns is refused, not shifted"
+
+    (dated / reg).write_text(current + new_row.replace('"Ana Ruiz"', '""'))
+    notice = json.loads(hook("stop", dated).stdout)["systemMessage"]
+    assert "D90: proposed_by is empty" in notice and commit_count(seed) == count, "a row that names nobody is refused"
+    (dated / reg).write_text(current + new_row)
+    assert not hook("stop", dated).stdout and on_main(seed, reg) == current + new_row
 
 
 def main() -> None:
@@ -389,6 +419,7 @@ def main() -> None:
     assert on_main(seed, paused) == ADR, "re-enabling publishes the preserved edits"
 
     check_replacing(base, remote, seed, [*latest, "D20 ben", "D21 committed"])
+    check_columns(base, remote, seed)
 
     other = base / "other"
     run(base, "git", "init", "-q", "other")

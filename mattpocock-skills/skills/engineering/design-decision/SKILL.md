@@ -112,6 +112,10 @@ source to fill a cell.
   `yes` is the user's alone, with "signed off <surface>
   <date>" added to `why`.
 - **`decided`**, the date in ISO form.
+- **`proposed_by`**, the full name of the person whose session this is. Run `git var GIT_AUTHOR_IDENT`
+  and copy the name before the email address. If it prints a login or nothing, ask the user for their
+  name and have them set it with `git config --global user.name`. When the idea came from somebody
+  else, such as in a meeting, say so in `why`.
 - **`statement`**, the rule in one to three plain present-tense sentences where possible, clear enough
   to build from without this conversation, as `domain-modeling` says in "Write every record to stand
   alone". One rule per row: past about 600 characters it is several rules and wants splitting.
@@ -141,7 +145,7 @@ user rather than silently changing them.
 Number the row as DDR-FORMAT.md's "Numbering" says; preserve newer decisions from other sessions.
 Append it at the end of the file, columns in the order given there, **every field double-quoted**.
 
-A proposed row names its proposer and proposal date. Record acceptance or rejection with its date when
+A row's `proposed_by` never changes after it is written. Record acceptance or rejection with its date when
 it happens. The records check runs from the sync hook when the turn ends and stops a bad row
 reaching `main`; fix what it names and the check runs again at the end of the turn.
 
@@ -186,7 +190,7 @@ Row written (line wrapped here; it is one line in the file):
 
 ```csv
 "D99","accepted","frontend","presentation","layout","checkout","should","medium","partial","no",
-"2026-03-16","On the checkout page, a section's heading stays pinned directly under the page header while
+"2026-03-16","Ana Ruiz","On the checkout page, a section's heading stays pinned directly under the page header while
 the cards in that section scroll. The pinned heading has a solid background, so a card that scrolls up
 behind it cannot be seen.","A 16px gap between the page header and the pinned heading let cards show
 through as they scrolled past.","A fade under the pinned heading, so that cards disappeared gradually

@@ -69,6 +69,10 @@ If the project has a design rulebook (a `DESIGN.md` or similar values file), wri
 
 Then ask whether a client signs off decisions on this project. If so, call the Skill tool with "design-decision", create `docs/cdr/register.csv` and `docs/cdr/key_dates.csv` with the header rows its CDR and key dates formats give, list both in `records.json`, and give the user the checklist in [CLIENT-PROJECT.md](./CLIENT-PROJECT.md).
 
+Then settle **the user's name**. Every DDR says who proposed it, and the name comes from git. Run `git var GIT_AUTHOR_IDENT` and show the user the name it prints. If that is a login rather than their full name, propose `git config --global user.name "<full name>"` and run it on their yes; it also puts that name on their later commits. The name is kept on their machine and never in the repo, so tell the user that everyone else who writes records sets theirs once too.
+
+If `docs/ddr/register.csv` already exists with different columns from the ones [DDR-FORMAT.md](../domain-modeling/DDR-FORMAT.md) lists, tell the user the check will refuse every push until it is converted, and offer to convert it: fill `proposed_by` from the author of the commit that first added each row, show the user the count of rows per name, and commit the register directly to `main` on their yes.
+
 Then write **`docs/agents/records.json`**, which only the sync hooks read: `paths` (every record file and folder), `register` and `adrs`. Once it is on `main`, the hooks keep the records on `main` for every branch.
 
 If `docs/adr/` already holds ADRs without the front matter the records check needs (`status`, `date`, `area`, `sub_area`, and `project_taxonomy` where a part applies; [ADR-FORMAT.md](../domain-modeling/ADR-FORMAT.md)), tell the user the check will refuse every push until they are tagged, and offer a tagging pass: one brief file, subagents each started with a fresh context window and taking a batch of ADRs, front matter only, each date taken from the commit that added the file. Run `scripts/check_records.py` once it is done, and push `records.json` only when it passes.

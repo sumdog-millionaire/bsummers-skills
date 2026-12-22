@@ -30,6 +30,7 @@ It runs underneath a grilling more often than on its own. [grill-with-docs](http
 ## How a row is kept honest
 
 - **Status** is explicit on every row: `proposed`, `in-research`, `accepted`, `rejected` or `deferred`. Only the user's word promotes a proposal; a built experiment does not.
+- **Every row says who proposed it.** `proposed_by` holds the full name of the person whose session wrote the row, taken from git. It stays when somebody else accepts or rewords the row, so you can filter the register by person.
 - **Built** is two columns, one for the prototype and one for production. An agent may write `partial` at the implementing edit; only the user writes `yes`, after checking the result.
 - **An undecided row names the tracker issue that will settle it**, and the issue names the row back.
 - **Only current decisions stay.** A replaced row is deleted. Its successor names it in `supersedes` and says why it was dropped, and git keeps the old words. Rejected rows stay, so nobody proposes them again without new evidence.

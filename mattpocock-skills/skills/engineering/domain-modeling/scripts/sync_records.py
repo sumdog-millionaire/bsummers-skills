@@ -181,14 +181,26 @@ def merge_register(root: Path, rel: Path, local: bytes, main: bytes, shared: byt
     header, theirs = parse(main)
     if unparse(header, *theirs.values()) != main:
         raise SyncError("the register on main does not quote every field one row per line, so rows cannot be merged into it.")
-    mine = parse(local)[1]
+    columns, mine = parse(local)
+
+    def last_written(text: str) -> str:
+        return git(root, "log", "-1", "--format=%H", "--full-history", f"-S\n{text}", "origin/main", "--", rel.as_posix())
+
+    if columns != header:
+        # Rows written for different columns cannot be merged cell by cell, so a copy with nothing new gives way to main's
+        new = [row_id for row_id in mine if row_id not in theirs and not last_written(f'"{row_id}","')]
+        if new or local not in (given, head):
+            raise SyncError(
+                f"the register here has different columns from main's, and holds changes main lacks ({', '.join(new) or 'uncommitted edits'}). "
+                "Merge origin/main into the branch, then write those changes again in main's columns."
+            )
+        return Plan(main, [], [])
     at_base, at_refresh, at_head = (parse(copy)[1] if copy is not None else {} for copy in (shared, given, head))
     merged, clashes, behind = [], [], []
     for row_id in [*theirs, *(new for new in mine if new not in theirs)]:
 
         def last_commit(cells: list[str] | None, row_id: str = row_id) -> str:
-            text = f'"{row_id}","' if cells is None else unparse(cells).decode("utf-8")
-            return git(root, "log", "-1", "--format=%H", "--full-history", f"-S\n{text}", "origin/main", "--", rel.as_posix())
+            return last_written(f'"{row_id}","' if cells is None else unparse(cells).decode("utf-8"))
 
         def held(cells: list[str] | None) -> bool:
             return bool(last_commit(cells))
@@ -270,6 +282,9 @@ def refresh(root: Path, sync: Path, base: Path, config: dict) -> None:
         for target in (root / rel, base / rel):
             if main is None:
                 target.unlink(missing_ok=True)
+                continue
+            # Writing the same text with other line endings makes git see an edit, and refuse to switch branches
+            if read(target) == main:
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((sync / rel).read_bytes())

@@ -30,6 +30,7 @@ COLUMNS = [
     "built_prototype",
     "built_production",
     "decided",
+    "proposed_by",
     "statement",
     "why",
     "alternatives",
@@ -47,7 +48,7 @@ TAGS = {"area", "sub_area"}
 ID = r"D\d+"
 ADR_ID = r"ADR-\d{4}"
 STATUSES = ["proposed", "in-research", "accepted", "rejected", "deferred"]
-REQUIRED = ["status", "layer", "area", "sub_area", "priority", "risk", "built_prototype", "built_production", "decided", "statement"]
+REQUIRED = ["status", "layer", "area", "sub_area", "priority", "risk", "built_prototype", "built_production", "decided", "proposed_by", "statement"]
 
 VOCABULARY = {
     "layer": ["frontend", "backend", "data", "infra", "architecture", "content", "system"],

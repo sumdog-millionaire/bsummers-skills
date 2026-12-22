@@ -30,7 +30,7 @@ both. A row names the ADRs it relates to in `adrs`.
 
 ## Columns
 
-Nineteen, in this order. **Every field is double-quoted, always**, so a cell containing a comma, a
+Twenty, in this order. **Every field is double-quoted, always**, so a cell containing a comma, a
 quote or a newline can never shift the columns.
 
 | Column | Values and shape |
@@ -46,6 +46,7 @@ quote or a newline can never shift the columns.
 | `built_prototype` | `yes`, `partial`, `no` |
 | `built_production` | `yes`, `partial`, `no` |
 | `decided` | The date of the decision, ISO `YYYY-MM-DD` |
+| `proposed_by` | The full name of the person whose session wrote the row, as `git var GIT_AUTHOR_IDENT` gives it. Never an agent or a role. It stays when somebody else accepts or rewords the row |
 | `statement` | The rule. Aim for one to three plain present-tense sentences that stand alone ("Write every record to stand alone" in [SKILL.md](./SKILL.md)). No implementation detail beyond what the rule needs. A rejected row says what is not done |
 | `why` | The observation or trade-off that produced it, aiming for one to three sentences, or that no reason was recorded |
 | `alternatives` | The other approaches seriously considered, and why each lost. Required |
@@ -63,6 +64,9 @@ not back-filled. On a rejected row it holds the proposal that was turned down.
 
 There is no `consequences` column: a decision with real consequences to record usually wants an ADR.
 There is no detail file. A row is the whole record.
+
+When these columns change, each project's register is converted once, by a direct commit to its `main`,
+because the sync hook keeps `main`'s header. Until then the check refuses that project's record edits.
 
 ## Tags
 
