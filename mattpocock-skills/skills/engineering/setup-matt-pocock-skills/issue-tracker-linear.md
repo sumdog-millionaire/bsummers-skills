@@ -8,19 +8,25 @@ Issue identifiers look like `<KEY>-123`.
 
 ## Conventions
 
-- **Create an issue**: `save_issue` with `team`, `project`, `title` and a Markdown `description`.
-- **Read an issue**: `get_issue` for the body and metadata, then `list_comments` for the thread.
-- **List issues**: `list_issues` with `project`, plus `label`, `state` and `milestone` filters as
-  needed.
-- **Make an issue a sub-issue of a parent**: `save_issue` with `parentId`.
-- **Blocking**: Linear's native relation, `save_issue` with `blockedBy`. A ticket is unblocked when
-  every blocker is closed.
-- **Comment on an issue**: `save_comment` with the issue id.
-- **Apply / remove labels**: `save_issue` with `addLabels` / `removeLabels`. A label that does not
-  exist yet is created with `create_issue_label`, with the user's go.
-- **Close**: add a closing comment, then `save_issue` with `state: "Done"`, or `state: "Canceled"`
-  for `wontfix`.
-- **Delete**: the connector cannot delete. Label the issue `delete` and a team member deletes it by
+Only `RetrieveEntities` takes `<KEY>-123`. Every other tool takes the long id that it returns.
+
+- **Create an issue**: `CreateIssue` with `team`, `project`, `title`, a Markdown `description`,
+  `milestone`, `labels` and `assignee`.
+- **Read an issue**: `RetrieveEntities` with `{"type": "Issue", "id": "<KEY>-123"}`. Name the fields
+  in `selectByType`: `description`, `status`, `labels`, `assignee`, `projectMilestone`,
+  `parentIssue`, `subIssues`, `relations`, `comments`.
+- **List the open issues**: `ListIssues` with the view `{"type": "Project", "projectId": …}` and the
+  filter `{"status": {"$not": ["Done", "Canceled", "Duplicate"]}}`. The view `ProjectMilestone`
+  lists one milestone. No filter finds the sub-issues of one parent: read the parent's `subIssues`.
+- **Change an issue**: `UpdateIssue`. Its `labels` adds or removes, and leaves the other labels
+  alone.
+- **Make an issue a sub-issue of a parent**: `parent`.
+- **Blocking**: Linear's native relation, `isBlockedBy`, in `issueRelations` on `UpdateIssue` and in
+  `relationships` on `CreateIssue`. A ticket is unblocked when every blocker is closed.
+- **Comment on an issue**: `PostComment` with the target `{"type": "Issue", "id": …}`.
+- **Create a label**: `CreateIssueLabel`, with the user's go.
+- **Close**: add a closing comment, then set the state `Done`, or `Canceled` for `wontfix`.
+- **Delete**: never through the tools. Label the issue `delete` and a team member deletes it by
   hand.
 
 ## Levels
@@ -92,7 +98,7 @@ Create a Linear issue in the project above, in its milestone, with its work-type
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `get_issue` and `list_comments` for the `<KEY>-nnn` identifier.
+Read the issue as under Conventions, with its `comments` and `relations`.
 
 ## Wayfinding operations
 
@@ -101,16 +107,17 @@ sits in no milestone; a milestone map sits in its milestone.
 
 - **Map**: one issue labelled `wayfinder:map`, holding the Destination / Notes / Decisions-so-far /
   Fog body.
-- **Child ticket**: a sub-issue of the map (`save_issue` with `parentId`), labelled
-  `wayfinder:<type>` (`research` / `prototype` / `grilling` / `task`).
+- **Child ticket**: a sub-issue of the map, labelled `wayfinder:<type>` (`research` / `prototype` /
+  `grilling` / `task`).
 - **Blocking**: see **Blocking** under Conventions.
-- **Frontier query**: `list_issues` with `parentId` set to the map and
-  `state: "started,unstarted,backlog"`, then drop any ticket with an open blocker or an assignee.
-  First in map order wins.
-- **Claim**: `save_issue` with `assignee: "me"`, the session's first write.
-- **Resolve**: `save_comment` with the answer, then `save_issue` with `state: "Done"`, then add a
-  context pointer under the map's `## Decisions so far`.
-- **Review**: one `save_comment` on the milestone map holding the numbered proposed changes; the
+- **Frontier query**: read the map's `subIssues` with `limit: 50` and the fields `identifier`,
+  `title`, `status`, `assignee` and `relations`. Drop any ticket that is closed, has an assignee, or
+  has a `blockedBy` relation to an open issue. First in map order wins.
+- **Claim**: `UpdateIssue` with `assignee` set to the id from `GetCurrentUser`, the session's first
+  write.
+- **Resolve**: `PostComment` with the answer, then the state `Done`, then add a context pointer under
+  the map's `## Decisions so far`.
+- **Review**: one comment on the milestone map holding the numbered proposed changes; the
   owner answers in one reply, and the items still disputed go under a `## For the joint session`
   heading in that reply.
 
@@ -118,10 +125,11 @@ sits in no milestone; a milestone map sits in its milestone.
 
 Used by `/wayfinder` when it builds the delivery plan, and by `/to-tickets`.
 
-- **List milestones**: `list_milestones` with `project`.
-- **Create or change a milestone**: `save_milestone` with `project`, `name`, `description` and
-  `targetDate`, only on the project owner's yes.
-- **Put an issue in a milestone**: `save_issue` with `milestone`.
+- **List milestones**: `RetrieveEntities` with `{"type": "Project", "id": …}` and the field
+  `milestones`.
+- **Create or change a milestone**: `CreateProjectMilestone` or `UpdateProjectMilestone` with `name`,
+  `description` and `targetDate`, only on the project owner's yes.
+- **Put an issue in a milestone**: `UpdateIssue` with `milestone`.
 
 ## Keeping the tracker true
 
