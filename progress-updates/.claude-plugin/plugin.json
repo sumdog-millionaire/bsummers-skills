@@ -1,0 +1,8 @@
+{
+  "name": "progress-updates",
+  "version": "0.2.0",
+  "author": {
+    "name": "Benedict and Alexander"
+  },
+  "description": "Any project's weekly steering committee update: a five-step client presentation with a Gantt chart, risks and the client's decisions, every past week kept, a separate one-page version, an internal page and PDFs."
+}
