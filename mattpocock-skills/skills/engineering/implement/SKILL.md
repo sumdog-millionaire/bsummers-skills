@@ -38,12 +38,12 @@ The user may rewind the session to save tokens, running `/prepare-rewind` before
 
 ## 4. Build
 
-Call the Skill tool with "tdd" and run its holdout loop at the seams agreed in step 2, unless the user opted out of holdouts.
+Before you change behaviour, call the Skill tool with "tdd" and run its holdout loop at the seams agreed in step 2, unless the user opted out of holdouts.
 
 Run typechecking regularly and the full test suite once at the end. If a new open point appears mid-build, stop and ask.
 
 Once done, commit your work to the current branch.
 
-Then call the Skill tool with "code-review" to review the work, with the commit the build started from as its fixed point. Commit any fixes on top, then run the validator again.
+Then call the Skill tool with "code-review" to review all commits made in this session, with the commit the build started from as its fixed point. Commit any fixes on top, then run the validator again.
 
 Then show the user what was built. Once they confirm it meets the intent, have the tester promote the holdouts, and commit them.

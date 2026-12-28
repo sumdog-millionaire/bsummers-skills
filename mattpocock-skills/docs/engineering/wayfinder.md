@@ -52,7 +52,7 @@ Every ticket carries a `wayfinder:<type>` label. Each ticket is either **[HITL](
 
 `task` is the only type that *does* rather than decides. It belongs on the map only because it unblocks a decision, never because it delivers part of the destination. This type goes wrong most often in practice. Agents read it as an implementation step and start to write product code inside the map.
 
-Research is the only exception to *one ticket per session*.
+Research is the only exception to *one ticket per session*. A research ticket always blocks a grilling ticket, where you discuss what it found.
 
 ## Two levels, review and check
 
@@ -101,7 +101,7 @@ It is this skill. v1.1 renamed it to `wayfinder`, and you invoke it as `/wayfind
 - Every open ticket reads as a question. Any ticket that reads "build the X" is either mis-typed or belongs downstream of the map.
 - You can look at your tracker and see which tickets are takeable without opening the map, because native blocking shows the frontier.
 - A session resolves one ticket, posts the answer as a resolution comment, closes it, and adds one line to the map's *Decisions so far*. Then it stops.
-- **Not yet specified** shrinks over time. When fog graduates into a ticket, it leaves that section and does not appear in both places.
+- **Not yet specified** shrinks over time. When fog graduates into a ticket, it leaves that section and does not appear in both places. The map is not done until the section is empty.
 - When the opening breadth-first grill finds no fog at all, the skill stops and tells you the effort is small enough to skip the map.
 - The session that finishes the project map shows you a draft delivery plan and creates nothing until you agree it.
 
