@@ -24,6 +24,7 @@ from fixture import (
     DRAFT,
     KEY_DATES,
     PLAN,
+    PROJECT,
     RECORDS,
     make_folder,
     people,
@@ -197,17 +198,7 @@ class CheckTest(FolderTest):
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"release-1": reached}))
         self.assertNotIn("Release 1", " ".join(self.asked()))
 
-    def test_a_new_key_date_already_showing_a_slip_needs_confirmation(self) -> None:
-        self.edit("updates/draft.json", lambda d: d["records"]["key_dates"].append(
-            KEY_DATES[1] | {"id": "K4", "deliverable": "Second preview"}))
-        self.folder.check()
-        notes = [note for note in self.asked() if "agreed with the client" in note]
-        self.assertEqual(len(notes), 1)
-        self.assertIn("Second preview", notes[0])
-        self.assertIn("2027-02-12", notes[0])
-        self.assertIn("2027-02-26", notes[0])
-
-    def test_a_change_since_publication_asks_why_once(self) -> None:
+    def test_a_key_date_moved_since_publication_is_asked_about(self) -> None:
         self.assertIn("Answer engine prototype", " ".join(self.asked()))
         self.edit("updates/draft.json", lambda d: d["records"]["key_dates"][1].update(deliver_on="2027-02-12"))
         self.assertNotIn("Answer engine prototype", " ".join(self.asked()))
@@ -224,18 +215,94 @@ class CheckTest(FolderTest):
         self.assertEqual(len(notes), 1)
         self.assertIn("C2, C3", notes[0])
 
+    def test_a_decision_for_a_stage_the_plan_lacks_is_asked_about(self) -> None:
+        self.assertFalse([note for note in self.asked() if "is needed for" in note])
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][1].update({"milestone": "Answer engin"}))
+        self.assertEqual([note for note in self.asked() if "is needed for" in note], [
+            "C2 is needed for 'Answer engin', which is no milestone or release in the plan, so no milestone can show it: which one is it?"])
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][1].update({"milestone": ""}))
+        self.assertIn("C2, C3: no milestone is named, so no milestone can show it. Which one does it hold up?", self.asked())
+
+    def test_a_step_that_only_repeats_a_client_item_is_asked_about_until_it_has_been_shown(self) -> None:
+        def repeat(plan: dict[str, Any]) -> None:
+            plan["deliverables"][1]["issues"] = ["BA-9"]
+            plan["groups"][0]["tasks"][0]["subtasks"].append({"id": "get-accounts", "name": "Get the test accounts", "issues": ["BA-9"]})
+        self.edit("plan.json", repeat)
+        self.edit("updates/draft.json", lambda d: d["issue_states"].update({"BA-9": "backlog"}))
+        self.folder.check()
+        found = [note for note in self.asked() if "tracks only" in note]
+        self.assertEqual(len(found), 1)
+        self.assertIn("The step 'Get the test accounts' (Map booking data) tracks only what the client is asked for in "
+                      "'Test accounts for the booking system'", found[0])
+        # Published with it, the team has chosen to keep both, so it is not asked every week.
+        self.folder.publish(NOW)
+        self.folder.start(date(2027, 2, 12), NOW)
+        self.folder.tick(DRAFT["issue_states"] | {"BA-9": "backlog"}, NOW)
+        self.folder.records(*write_registers(self.root, RECORDS["cdrs"]), NOW)
+        self.assertFalse([note for note in self.asked() if "tracks only" in note])
+
+    def test_a_risk_or_question_with_no_milestone_is_asked_about(self) -> None:
+        risk = {"id": "languages", "summary": "Guests may ask in other languages.", "impact": "Wrong answers.",
+                "mitigation": "We test five languages first.", "owner": "Jo Tern"}
+        question = {"id": "winter", "question": "Which hotels open late?"}
+        self.edit("updates/draft.json", lambda d: d.update({
+            "risks": [risk, risk | {"id": "second", "task": "answer-engine"}],
+            "questions": [question, question | {"id": "answered", "answer": "Two."}]}))
+        self.folder.check()
+        self.assertEqual([note.split("'")[1] for note in self.asked() if "names no milestone" in note],
+                         ["Guests may ask in other languages.", "Which hotels open late?"])
+        self.edit("updates/draft.json", lambda d: d["risks"][0].update({"task": "release-1"}))
+        self.assertIn("risks[0].task: 'release-1' is not a task in the plan", self.problems())
+
+    def test_naming_who_does_the_work_is_asked_about(self) -> None:
+        self.edit("plan.json", lambda p: p["groups"][0]["tasks"][0].update({"summary": "Every source is known. Led by Jo."}))
+        self.edit("plan.json", lambda p: p["groups"][1]["tasks"][0].update({"summary": "Guests get an answer. Led by Al."}))
+        self.assertEqual([note for note in self.asked() if "who does the work" in note], [
+            ("Wording that says who does the work, which the client may not need to know: "
+             "plan.json.groups[0].tasks[0].summary (Led by Jo); plan.json.groups[1].tasks[0].summary (Led by Al)")])
+
+    def test_the_example_draft_in_the_data_contract_passes_the_check(self) -> None:
+        contract = (Path(__file__).parents[2] / "docs" / "data-contract.md").read_text(encoding="utf-8")
+        example = json.loads(contract.split("### An example of what a draft holds")[1].split("```json")[1].split("```")[0])
+        overrides = DRAFT["overrides"] | example["overrides"]
+        self.edit("updates/draft.json", lambda d: d.update(example | {"overrides": overrides}))
+        self.folder.check()
+
+    def test_options_written_as_one_line_are_asked_about(self) -> None:
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][1].update({"options": "Email\nPhone"}))
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][2].update({"options": "Either email or phone"}))
+        self.assertEqual([note for note in self.asked() if "options" in note], [
+            "The options of C3 are one line, so the page shows one bullet: does each option need a line of its own?"])
+
+    def test_a_step_that_shares_an_issue_is_asked_about(self) -> None:
+        def share(plan: dict[str, Any]) -> None:
+            plan["deliverables"][1]["issues"] = ["BA-9"]
+            plan["groups"][0]["tasks"][0]["subtasks"] += [
+                {"id": "try-accounts", "name": "Try the test accounts", "issues": ["BA-9", "BA-10"]},
+                {"id": "try-again", "name": "Try them again", "issues": ["BA-10"]}]
+        self.edit("plan.json", share)
+        self.edit("updates/draft.json", lambda d: d["issue_states"].update({"BA-9": "backlog", "BA-10": "backlog"}))
+        self.folder.check()
+        notes = self.asked()
+        self.assertIn("The step 'Try the test accounts' (Map booking data) partly tracks what the client is asked for in "
+                      "'Test accounts for the booking system' (BA-9): should it keep only our own work?", notes)
+        self.assertIn("BA-10 is behind 2 steps (Try the test accounts; Try them again), so they all tick together: which one does it prove?", notes)
+
     def test_a_draft_left_for_a_week_is_asked_about(self) -> None:
         self.assertNotIn("This update is dated", " ".join(self.asked()))
         self.assertIn("This update is dated 2027-02-05, 14 days ago", self.folder.to_confirm(date(2027, 2, 19))[0])
 
-    def test_a_moved_milestone_or_deliverable_is_asked_about(self) -> None:
+    def test_every_moved_date_is_offered_as_a_line_for_the_week(self) -> None:
         def move(plan: dict[str, Any]) -> None:
             plan["milestones"][0]["date"] = "2027-04-19"
             plan["deliverables"][2]["due"] = "2027-03-05"
         self.edit("plan.json", move)
         self.assertEqual([note for note in self.asked() if "moved from" in note],
-                         ["Release 1: moved from 2027-03-15 to 2027-04-19. Does the update say why?",
-                          "Early testers named: moved from 2027-02-05 to 2027-03-05. Does the update say why?"])
+                         [f"{moved}. Is it worth a line in this week's changes?" for moved in (
+                             "Answer engine: moved from 2027-01-18 - 2027-03-12 to 2027-01-18 - 2027-03-26",
+                             "Release 1: moved from 2027-03-15 to 2027-04-19",
+                             "Early testers named: moved from 2027-02-05 to 2027-03-05",
+                             "Answer engine prototype: moved from 2027-02-12 to 2027-02-26")])
 
     def test_a_status_nobody_has_looked_at_again_is_asked_about(self) -> None:
         asked = [note.split(":")[0] for note in self.asked() if "set by hand" in note]
@@ -313,6 +380,17 @@ class StepsTest(FolderTest):
         self.assertEqual(draft["blockers"][0]["id"], "test-accounts")
         self.assertEqual((draft["headline"], draft["changes"], draft["issue_states"]), ("", [], {}))
         self.assertIn("headline: must be non-empty text", self.problems())
+
+    def test_an_answered_question_leaves_the_next_draft_and_stays_in_its_own_week(self) -> None:
+        asked = {"id": "winter", "question": "Which hotels open late?", "task": "answer-engine"}
+        self.edit("updates/draft.json", lambda d: d.update({"questions": [asked | {"answer": "Two."}, asked | {"id": "currency"}]}))
+        self.folder.publish(NOW)
+        self.assertEqual([q["id"] for q in self.folder.start(date(2027, 2, 12), NOW)["questions"]], ["currency"])
+        view = build_view(self.folder, "client")
+        self.assertEqual([(q["id"], q["task"]) for q in view["questions"]], [("currency", "Answer engine")])
+        self.assertEqual(view["answered"], [{"as_of": "2027-02-05", "questions": [{"question": "Which hotels open late?", "answer": "Two."}]}])
+        # A week before the answer was given does not hold it.
+        self.assertEqual(view["past"]["20270122T150000Z"]["answered"], [])
 
     def test_start_carries_leave_not_yet_over_but_never_last_weeks_decisions(self) -> None:
         (self.folder.root / "updates" / "draft.json").unlink()
@@ -446,19 +524,33 @@ class ViewTest(FolderTest):
 
     def test_flags_come_from_the_dates(self) -> None:
         view = build_view(self.folder, "internal")
-        accounts = next(d for d in view["deliverables"] if d["id"] == "test-accounts")
-        self.assertTrue(accounts["overdue"])
-        self.assertEqual([b["waiting_days"] for b in view["blockers"]], [21])
-        engine = view["groups"][1]["tasks"][0]
-        self.assertEqual(engine["waiting_on_client"], ["Test accounts for the booking system"])
-        self.assertEqual(engine["baseline"], {"start": "2027-01-18", "end": "2027-03-12"})
-        self.assertEqual((engine["changed"], view["groups"][0]["tasks"][0]["changed"]), ("replanned", "completed"))
+        self.assertEqual([(a["id"], a["overdue"]) for a in view["actions"]], [("test-accounts", True), ("testers-named", False)])
+        self.assertEqual([b["holds_up"] for b in view["blockers"]], [[{"id": "answer-engine", "name": "Answer engine"}]])
+        engine, mapping = view["groups"][1]["tasks"][0], view["groups"][0]["tasks"][0]
+        self.assertEqual((engine["changed"], mapping["changed"]), (None, "completed"))
+        # "w/c" is the Monday of the week a milestone ends in: 26 March 2027 is a Friday.
+        self.assertEqual((engine["end"], engine["week"]), ("2027-03-26", "2027-03-22"))
+        self.assertEqual([d["name"] for d in mapping["handed_over"]], ["Booking data map"])
+
+    def test_no_page_points_out_that_our_own_dates_moved_or_passed(self) -> None:
+        # Every date of ours has passed, one stage was re-planned and one key date moved.
+        self.edit("updates/draft.json", lambda d: d.update({"as_of": "2027-06-01"}))
+        self.edit("project.json", lambda p: p.update({"end": "2027-06-30"}))
+        for audience in ("internal", "client"):
+            view = build_view(self.folder, audience)
+            text = json.dumps(view)
+            for word in ("baseline", "drift", "slip", "planned_on", "delivery_overdue", "replanned", "was_deliver_on",
+                         "Test accounts arrived three weeks late."):
+                self.assertNotIn(word, text)
+            ours = [d for group in view["groups"] for task in group["tasks"] for d in task["handed_over"]]
+            self.assertTrue(ours)
+            self.assertFalse(any("overdue" in d or "late" in d for d in ours))
 
     def test_items_with_no_agreed_date_are_kept_and_listed_last(self) -> None:
         self.edit("plan.json", lambda p: p["deliverables"][1].update({"due": None}))
         self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][2].update({"decide_by": ""}))
         view = build_view(self.folder, "internal")
-        accounts = view["deliverables"][-1]
+        accounts = view["actions"][-1]
         self.assertEqual((accounts["id"], accounts["due"], accounts["overdue"]), ("test-accounts", None, False))
         undated = view["cdrs"][1]["current"]
         self.assertEqual((undated["id"], undated["decide_by"], undated["overdue"]), ("C3", None, False))
@@ -467,33 +559,38 @@ class ViewTest(FolderTest):
         self.edit("plan.json", lambda p: p["deliverables"][1].update({"due": None, "when": "Soon"}))
         self.assertIn("deliverables[1].when: needs a due date to stand for", self.problems())
 
-    def test_the_chart_covers_key_dates_decisions_and_leave(self) -> None:
-        view = build_view(self.folder, "internal")
-        # Jo's leave runs past the engagement's end, so the chart runs to the end of that week.
-        self.assertEqual((view["grid"]["start"], view["grid"]["end"]), ("2027-01-04", "2027-05-09"))
-        self.assertEqual(view["grid"]["weeks"][-1], "2027-05-03")
+    def test_the_chart_covers_whatever_is_drawn_on_it(self) -> None:
+        # Jo's leave runs past the engagement's end, so the team's chart runs to the end of that week.
+        self.assertEqual(build_view(self.folder, "internal")["grid"], {"start": "2027-01-04", "end": "2027-05-09"})
+        self.assertEqual(build_view(self.folder, "client")["grid"], {"start": "2027-01-04", "end": "2027-05-02"})
 
-    def test_history_reports_what_moved(self) -> None:
-        history = build_view(self.folder, "internal")["history"]
-        moved = history[0]["moved"]
+    def test_a_release_sits_on_the_first_phase_to_end_on_or_after_it(self) -> None:
+        # Release 1 (15 March) falls inside Assistant; Handover (30 April) is after every phase, so it takes the last to end.
+        self.edit("plan.json", lambda p: p["milestones"].append({"id": "map-ready", "name": "Map ready", "date": "2027-01-29", "icon": "data"}))
+        self.assertEqual([(r["id"], r["group_id"], r["icon"]) for r in build_view(self.folder, "internal")["releases"]],
+                         [("map-ready", "data", "data"), ("release-1", "assistant", None), ("handover", "assistant", None)])
+        self.edit("plan.json", lambda p: p["milestones"][0].update({"icon": "rocket"}))
+        self.assertIn("milestones[0].icon: must be one of chat, robot", self.problems())
+
+    def moved(self) -> dict[str, list[dict[str, Any]]]:
+        found = moved_in_draft(self.folder)
+        assert found is not None
+        return found
+
+    def test_the_team_is_told_what_moved(self) -> None:
+        moved = self.moved()
         self.assertEqual([i["id"] for i in moved["completed"]], ["map-booking-data", "field-map", "data-map"])
-        self.assertEqual(moved["replanned"][0]["reason"], "Test accounts arrived three weeks late.")
         # Each CDR row under one kind: C4 is a reversal, C5 arrived already decided.
         self.assertEqual(moved["decided"], [{"id": "C5", "subject": "Greeting wording",
                                              "decision": "Good morning, then the guest's first name."}])
         self.assertEqual(moved["new_decisions"], [])
         self.assertEqual(moved["changed"], [{"id": "C4", "subject": "Booking details shown", "supersedes": "C1",
                                              "decision": "Dates, rooms, prices and transfers."}])
-        earlier = history[1]["moved"]
-        self.assertEqual([d["id"] for d in earlier["decided"]], ["C1"])
-        self.assertEqual(earlier["new_decisions"], [{"id": "C3", "subject": "Answer language", "decide_by": "2027-01-29"}])
-        self.assertNotIn("reopened", moved)
 
-    def test_history_reports_key_dates_that_moved_or_changed_status(self) -> None:
+    def test_the_team_is_told_of_key_dates_that_moved_or_changed_status(self) -> None:
         self.edit("updates/draft.json", lambda d: d["records"]["key_dates"].append(
             KEY_DATES[2] | {"id": "K4", "deliverable": "Training guide"}))
-        history = build_view(self.folder, "internal")["history"]
-        self.assertEqual(history[0]["moved"]["key_dates"], [
+        self.assertEqual(self.moved()["key_dates"], [
             {"id": "K1", "deliverable": "Booking data map walkthrough", "was_deliver_on": "2027-01-29",
              "deliver_on": "2027-01-29", "was_status": "planned", "status": "delivered"},
             {"id": "K2", "deliverable": "Answer engine prototype", "was_deliver_on": "2027-02-12",
@@ -501,104 +598,105 @@ class ViewTest(FolderTest):
             {"id": "K4", "deliverable": "Training guide", "was_deliver_on": None, "deliver_on": "2027-03-19",
              "was_status": None, "status": "planned"},
         ])
-        self.assertEqual(history[1]["moved"]["key_dates"], [])
 
+    def test_a_possible_stage_is_shown_and_never_counted(self) -> None:
+        before = build_view(self.folder, "internal")["figures"]
+        self.edit("plan.json", lambda p: p["groups"][1]["tasks"][1].update({"possible": True}))
+        view = build_view(self.folder, "internal")
+        self.assertEqual([t["possible"] for t in view["groups"][1]["tasks"]], [False, True])
+        self.assertEqual([t["possible"] for t in brief_view(view)["groups"][1]["tasks"]], [False, True])
+        self.assertEqual((before["total"], view["figures"]["total"]), (3, 2))
+        self.assertEqual({key: view["groups"][1][key] for key in ("status", "end", "done", "total")},
+                         {"status": "in_progress", "end": "2027-03-26", "done": 0, "total": 1})
+        self.edit("plan.json", lambda p: p["groups"][1]["tasks"][0].update({"possible": True}))
+        self.assertIn("groups[1].tasks: must hold at least one task that is not only possible", self.problems())
+        self.edit("plan.json", lambda p: p["groups"][1]["tasks"][0].update({"possible": False}))
+        self.assertIn("possible: must be true, or left out", self.problems())
+
+    def test_the_client_page_leaves_out_leave_and_what_is_built(self) -> None:
+        self.folder.publish(NOW)
+        client, team = build_view(self.folder, "client"), build_view(self.folder, "internal")
+        self.assertTrue(team["leave"])
+        self.assertEqual(client["leave"], [])
+        self.assertIn("partly", [ch["current"]["built"] for ch in team["cdrs"]])
+        self.assertNotIn('"built"', json.dumps(client))
+        self.assertIn(["Sam Pier"], [ch["current"]["outside_deciders"] for ch in client["cdrs"]])
+
+    def test_the_client_page_never_says_who_on_our_side_does_the_work(self) -> None:
+        risk = {"id": "languages", "summary": "Other languages.", "impact": "Wrong answers.", "mitigation": "We test five.", "owner": "Jo Tern"}
+        self.edit("plan.json", lambda p: p["deliverables"][0].update({"owner": "Jo Tern"}))
+        self.edit("updates/draft.json", lambda d: (d["risks"].append(risk), d["blockers"].append(
+            {"id": "ours", "summary": "The rate feed is down", "side": "unity", "owner": "Jo Tern"})))
+        self.folder.publish(NOW)
+        self.assertNotIn("Jo Tern", json.dumps(build_view(self.folder, "client")))
+        team = build_view(self.folder, "internal")
+        self.assertEqual((team["risks"][0]["owner"], team["blockers"][1]["owner"]), ("Jo Tern", "Jo Tern"))
 
     def test_every_earlier_update_can_be_opened_as_it_stood(self) -> None:
         view = build_view(self.folder, "internal")
         self.assertEqual(list(view["past"]), ["20270108T150000Z", "20270122T150000Z"])
         first = view["past"]["20270108T150000Z"]
-        self.assertEqual((first["update"]["headline"], first["cdr_summary"]["open"]),
-                         ("Booking data mapping has started; test accounts are needed by 15 January.", 2))
-        self.assertEqual([entry["progress"] for entry in view["history"]], [
-            {"steps": 5, "steps_done": 2, "stages": 3, "stages_done": 1, "decisions_open": 2},
-            {"steps": 5, "steps_done": 1, "stages": 3, "stages_done": 0, "decisions_open": 2},
-            {"steps": 5, "steps_done": 0, "stages": 3, "stages_done": 0, "decisions_open": 2}])
+        self.assertEqual((first["update"]["as_of"], first["figures"]["decisions"]["open"]), ("2027-01-08", 2))
+        self.assertEqual(view["history"][2]["headline"], "Booking data mapping has started; test accounts are needed by 15 January.")
+        for entry in view["history"]:
+            self.assertEqual(set(entry), {"id", "state", "as_of", "published_at", "headline", "changes"})
         # The page takes a past update's history from this one's, so it is not carried twice.
         self.assertNotIn("history", first)
         client = build_view(self.folder, "client")
         self.assertEqual(list(client["past"]), ["20270108T150000Z"])
 
-    def test_the_summary_says_where_things_stand(self) -> None:
-        summary = build_view(self.folder, "internal")["summary"]
-        self.assertEqual(summary["stages"], {"total": 3, "done": 1, "under_way": 1, "blocked": 0, "late": 0})
-        self.assertEqual([(p["name"], p["status"], p["start"], p["end"]) for p in summary["phases"]],
-                         [("Data", "completed", "2027-01-04", "2027-01-29"), ("Assistant", "in_progress", "2027-01-18", "2027-04-09")])
-        self.assertEqual(summary["next_milestone"]["name"], "Release 1")
-        self.assertEqual(summary["decisions"], {"recorded": 4, "open": 2, "overdue": 1, "next_due": "2027-02-12", "due_then": 1})
-        self.assertEqual([(item["kind"], item["date"]) for item in summary["coming_up"]], [
-            ("key_date", "2027-02-26"), ("milestone", "2027-03-15"), ("key_date", "2027-03-19"), ("stage", "2027-03-26"),
-            ("stage", "2027-04-09"), ("milestone", "2027-04-30")])
-        # What holds work up first, then by date; the test accounts are listed once, as the blocker, still late.
-        self.assertEqual([(item["kind"], item["date"], item["late"]) for item in summary["asks"]], [
-            ("blocker", None, True), ("decision", "2027-01-29", True), ("review", "2027-02-03", True),
-            ("work", "2027-02-05", False), ("decision", "2027-02-12", False)])
-        self.assertEqual(summary["asks"][0]["since"], "2027-01-15")
-        self.assertEqual(summary["asks"][0]["note"],
-                         "Unlocks Answer engine. Answers cannot be tested against real booking screens without them.")
+    def test_the_figures_say_where_things_stand(self) -> None:
+        view = build_view(self.folder, "internal")
+        figures = view["figures"]
+        self.assertEqual((figures["done"], figures["total"], figures["in_progress"]), (1, 3, 1))
+        self.assertEqual([(g["name"], g["status"], g["start"], g["end"], g["done"], g["total"]) for g in view["groups"]],
+                         [("Data", "completed", "2027-01-04", "2027-01-29", 1, 1), ("Assistant", "in_progress", "2027-01-18", "2027-04-09", 0, 2)])
+        self.assertEqual(figures["next_release"]["name"], "Release 1")
+        # Two weeks from the update's own date, with what is already past its date counted apart.
+        self.assertEqual(figures["decisions"], {"open": 2, "late": 1, "soon": 1, "until": "2027-02-19", "next": None})
+        self.assertEqual(figures["actions"], {"open": 2, "late": 1, "soon": 1, "until": "2027-02-19", "next": None})
 
-    def test_what_is_late_is_counted_and_never_listed_as_coming_up(self) -> None:
+    def test_with_nothing_due_in_two_weeks_the_next_date_is_given(self) -> None:
+        self.edit("updates/draft.json", lambda d: [row.update({"decide_by": "2027-02-20"}) for row in d["records"]["cdrs"] if row["status"] == "open"])
+        self.assertEqual(build_view(self.folder, "internal")["figures"]["decisions"],
+                         {"open": 2, "late": 0, "soon": 0, "until": "2027-02-19", "next": {"date": "2027-02-20", "count": 2}})
+        self.edit("updates/draft.json", lambda d: [row.update({"decide_by": ""}) for row in d["records"]["cdrs"] if row["status"] == "open"])
+        self.assertIsNone(build_view(self.folder, "internal")["figures"]["decisions"]["next"])
+
+    def test_a_release_whose_date_has_passed_is_never_the_next_one(self) -> None:
         self.edit("updates/draft.json", lambda d: d.update({"as_of": "2027-04-12"}))
-        summary = build_view(self.folder, "internal")["summary"]
-        self.assertEqual((summary["late"], [item["name"] for item in summary["coming_up"]]), (5, ["Handover"]))
+        self.assertEqual(build_view(self.folder, "internal")["figures"]["next_release"]["name"], "Handover")
+        # With none left ahead, the bar shows the last one instead.
+        reached = {"status": "completed", "reason": "Handed over", "since": "2027-04-12"}
+        self.edit("updates/draft.json", lambda d: d["overrides"].update({"handover": reached}))
+        figures = build_view(self.folder, "internal")["figures"]
+        self.assertEqual((figures["next_release"], figures["last_release"]["name"]), (None, "Handover"))
 
-    def test_a_stage_that_ends_with_a_handover_is_listed_once(self) -> None:
-        self.edit("plan.json", lambda p: p["deliverables"].append(
-            {"id": "engine-live", "name": "The answer engine, live", "from": "unity", "due": "2027-03-26",
-             "task": "answer-engine", "issues": ["BA-5"]}))
-        ahead = build_view(self.folder, "internal")["summary"]["coming_up"]
-        self.assertEqual([item["name"] for item in ahead if item["date"] == "2027-03-26"], ["The answer engine, live"])
+    def test_each_milestone_holds_what_the_client_does_for_it(self) -> None:
+        decided = {"status": "decided", "decision": "Always.", "decided": "2027-02-01", "decided_by": people("Kit Vale")}
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"].extend(
+            [C2 | decided | {"id": "C6", "milestone": "Answer engine"}, C2 | {"id": "C7", "milestone": "Answer engine"}]))
+        self.edit("plan.json", lambda p: p["deliverables"][1].update({"task": "answer-engine"}))
+        engine = build_view(self.folder, "internal")["groups"][1]["tasks"][0]
+        # Still to do first, by date; C2 names a release, so it is in no milestone.
+        self.assertEqual([(s["kind"], s["id"], s["status"], s["late"]) for s in engine["client_steps"]], [
+            ("action", "test-accounts", "not_started", True), ("decision", "C7", "not_started", False), ("decision", "C6", "completed", False)])
 
-    def test_deciders_nobody_has_agreed_are_asked_for_once(self) -> None:
-        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][1].update({"deciders": "[]"}))
-        asks = build_view(self.folder, "internal")["asks"]
-        self.assertEqual([(a["kind"], a["name"]) for a in asks[:2]], [
-            ("blocker", "Test accounts for the booking system"), ("deciders", "Agree who decides 1 of the 2 open decisions")])
+    def test_options_are_read_one_a_line(self) -> None:
+        self.edit("updates/draft.json", lambda d: (d["records"]["cdrs"][1].update({"options": "- Always.\n\n• Only for complaints.\nNever."}),
+                                                   d["records"]["cdrs"][2].update({"options": ""})))
+        options = {ch["current"]["id"]: ch["current"]["options"] for ch in build_view(self.folder, "internal")["cdrs"]}
+        self.assertEqual((options["C2"], options["C3"]), (["Always.", "Only for complaints.", "Never."], []))
 
-    def test_the_summary_knows_when_work_moved_without_a_headline_change(self) -> None:
-        self.edit("updates/draft.json", lambda d: d.update({"changes": []}))
-        self.assertTrue(build_view(self.folder, "internal")["summary"]["moved"])
-        self.assertFalse(build_view(self.folder, "client")["past"]["20270108T150000Z"]["summary"]["moved"])
-
-    def test_a_long_list_of_asks_is_cut_and_counted(self) -> None:
-        self.edit("updates/draft.json", lambda d: d.update(
-            {"questions": [{"id": f"q{n}", "question": f"Question {n}"} for n in range(4)]}))
-        summary = build_view(self.folder, "internal")["summary"]
-        self.assertEqual((len(summary["asks"]), summary["asks_more"]), (6, 3))
-
-    def test_the_brief_holds_only_what_it_shows(self) -> None:
+    def test_the_one_page_version_holds_only_the_milestones_page(self) -> None:
         full = build_view(self.folder, "client")
         brief = brief_view(full)
-        self.assertEqual(set(brief), {"page", "preview", "project", "update", "phases", "asks", "ask_count"})
-        self.assertEqual(set(brief["project"]), {"client", "name"})
-        self.assertEqual(set(brief["update"]), {"headline", "as_of", "week", "weeks"})
-        self.assertEqual(brief["ask_count"], len(full["asks"]))
-        self.assertEqual([a["name"] for a in brief["asks"]], [a["name"] for a in full["asks"][:4]])
-        for ask in brief["asks"]:
-            self.assertLessEqual(set(ask), {"kind", "name", "date", "when", "who"})
-        for group, phase in zip(full["groups"], brief["phases"], strict=True):
-            self.assertEqual(set(phase), {"name", "stages"})
-            self.assertEqual(phase["name"], group["name"])
-            for task, stage in zip(group["tasks"], phase["stages"], strict=True):
-                self.assertEqual(stage, {
-                    "name": task["name"], "status": task["status"],
-                    "steps": [{"name": step["name"], "status": step["status"]} for step in task["subtasks"]],
-                })
+        self.assertEqual(set(brief) - {"page"}, {"preview", "audience", "project", "update", "figures", "groups", "blockers", "risks", "questions", "answered"})
+        self.assertEqual((brief["page"], brief["groups"]), ("brief", full["groups"]))
+        # No past update, and no decision's question, options or answer, travels with a page sent on its own.
         text = json.dumps(brief)
-        for absent in ("20270108T150000Z", "Dates, rooms and prices only."):
+        for absent in ("20270108T150000Z", "Dates, rooms and prices only.", '"cdrs"', '"options"', '"history"'):
             self.assertNotIn(absent, text)
-
-    def test_the_teams_own_verdict_is_shown_only_when_given_with_its_reason(self) -> None:
-        self.assertIsNone(build_view(self.folder, "internal")["update"]["health"])
-        health = {"status": "at_risk", "reason": "The test accounts are three weeks late."}
-        self.edit("updates/draft.json", lambda d: d.update({"health": health}))
-        self.assertEqual(build_view(self.folder, "internal")["update"]["health"], health)
-        self.folder.publish(NOW)
-        self.assertNotIn("health", self.folder.start(date(2027, 2, 12), NOW))
-        path = self.folder.root / "updates" / "draft.json"
-        path.unlink()
-        path.write_text(json.dumps(DRAFT | {"health": {"status": "fine", "reason": ""}}), encoding="utf-8")
-        self.assertIn("health.status: must be one of on_track, at_risk, off_track", self.problems())
 
 
 class RecordsTest(FolderTest):
@@ -782,9 +880,8 @@ class RegisterViewTest(FolderTest):
         cdrs = build_view(self.folder, "internal")["cdrs"]
         self.assertEqual([ch["current"]["id"] for ch in cdrs], ["C3", "C2", "C4", "C5"])
         self.assertEqual([[row["id"] for row in ch["history"]] for ch in cdrs], [[], [], ["C1"], []])
-        overdue, due_soon = cdrs[0]["current"], cdrs[1]["current"]
-        self.assertEqual((overdue["overdue"], overdue["due_soon"]), (True, False))
-        self.assertEqual((due_soon["overdue"], due_soon["due_soon"]), (False, True))
+        overdue = cdrs[0]["current"]
+        self.assertEqual((overdue["overdue"], cdrs[1]["current"]["overdue"]), (True, False))
         self.assertEqual((overdue["decision"], overdue["deciders"]), (None, [{"name": "Lee Moor", "role": "IT manager"}]))
 
     def test_a_decided_cdr_shows_how_far_it_is_built_and_who_decided_outside_the_list(self) -> None:
@@ -812,11 +909,11 @@ class RegisterViewTest(FolderTest):
         draft = DRAFT | {"compared_to": {"id": latest[0], "published_at": latest[1]["published_at"]},
                          "records": RECORDS | {"cdrs": rows}}
         (self.folder.root / "updates" / "draft.json").write_text(json.dumps(draft), encoding="utf-8")
-        view = build_view(self.folder, "internal")
-        self.assertEqual(view["cdr_summary"]["revisions"], 2)
-        self.assertEqual(view["cdr_summary"]["reversals"], 1)  # still only C4, which changed a decided C1
-        self.assertEqual((view["history"][0]["moved"]["changed"], [r["id"] for r in view["history"][0]["moved"]["restated"]]),
-                         ([], ["C6"]))
+        histories = {ch["current"]["id"]: [bool(h["decision"]) for h in ch["history"]] for ch in build_view(self.folder, "internal")["cdrs"]}
+        self.assertEqual((histories["C6"], histories["C4"]), ([False], [True]))  # only C4 changed something decided
+        moved = moved_in_draft(self.folder)
+        assert moved is not None
+        self.assertEqual((moved["changed"], [r["id"] for r in moved["restated"]]), ([], ["C6"]))
 
     def test_a_question_replaced_before_the_client_saw_it_is_theirs_only_as_it_now_stands(self) -> None:
         # Since the last update C2 was reworded as C6 and again as C7, and C8 was asked and reworded as C9.
@@ -832,13 +929,12 @@ class RegisterViewTest(FolderTest):
                          "records": RECORDS | {"cdrs": rows}}
         (self.folder.root / "updates" / "draft.json").write_text(json.dumps(draft), encoding="utf-8")
         team = build_view(self.folder, "internal")
+        moved = moved_in_draft(self.folder)
+        assert moved is not None
         self.folder.publish(NOW.replace(hour=17))
         client = build_view(self.folder, "client")
         histories = [{ch["current"]["id"]: [h["id"] for h in ch["history"]] for ch in view["cdrs"]} for view in (client, team)]
-        self.assertEqual([v["cdr_summary"]["revisions"] for v in (client, team)], [2, 4])
-        self.assertEqual([v["cdr_summary"]["reversals"] for v in (client, team)], [1, 1])
         self.assertEqual([(h["C7"], h["C9"]) for h in histories], [(["C2"], []), (["C2", "C6"], ["C8"])])
-        moved = client["history"][0]["moved"]
         self.assertEqual([(row["id"], row["supersedes"]) for row in moved["restated"]], [("C7", "C2")])
         self.assertEqual([row["id"] for row in moved["new_decisions"]], ["C9"])
 
@@ -855,37 +951,26 @@ class RegisterViewTest(FolderTest):
         draft = DRAFT | {"compared_to": {"id": latest[0], "published_at": latest[1]["published_at"]},
                          "records": RECORDS | {"cdrs": rows}}
         (self.folder.root / "updates" / "draft.json").write_text(json.dumps(draft), encoding="utf-8")
-        moved = build_view(self.folder, "internal")["history"][0]["moved"]
-        self.assertEqual({key: [row["id"] for row in moved[key]] for key in ("decided", "changed", "restated", "new_decisions")},
+        moved = moved_in_draft(self.folder)
+        assert moved is not None
+        self.assertEqual({key:[row["id"] for row in moved[key]] for key in ("decided", "changed", "restated", "new_decisions")},
                          {"decided": ["C6", "C7"], "changed": ["C8"], "restated": [], "new_decisions": []})
 
     def test_a_key_date_may_have_no_review_date_or_reviewers_yet(self) -> None:
         dates = [row | {"review_by": "", "reviewers": "[]", "status": "delivered"} for row in RECORDS["key_dates"]]
         self.folder.records(*write_registers(self.root, RECORDS["cdrs"], dates), NOW)
-        shown = build_view(self.folder, "internal")["key_dates"]
-        self.assertEqual({(k["review_by"], k["review_overdue"]) for k in shown}, {(None, False)})
+        self.folder.check()
+        # With nobody named to review them, no key date clashes with anyone's leave.
+        self.assertNotIn("key_date", json.dumps(build_view(self.folder, "internal")["leave"]))
 
-    def test_the_summary_counts_current_decisions_and_every_reversal(self) -> None:
-        self.assertEqual(build_view(self.folder, "internal")["cdr_summary"],
-                         {"open": 2, "due_soon": 1, "decided": 2, "revisions": 1, "reversals": 1, "outside": 1})
-
-    def test_key_dates_show_their_slip_and_late_reviews(self) -> None:
-        dates = build_view(self.folder, "internal")["key_dates"]
-        self.assertEqual([(k["id"], k["slip_days"], k["review_overdue"], k["delivery_overdue"]) for k in dates],
-                         [("K1", 0, True, False), ("K2", 14, False, False), ("K3", 0, False, False)])
-        self.assertEqual(dates[1]["reviewers"][1], {"name": "Kit Vale", "role": "Operations director"})
-        self.edit("updates/draft.json", lambda d: d["records"]["key_dates"][1].update({"deliver_on": "2027-02-04"}))
-        late = build_view(self.folder, "internal")["key_dates"][1]
-        self.assertEqual((late["id"], late["delivery_overdue"]), ("K2", True))
-
-    def test_our_own_leave_clashes_with_deliveries_and_milestones(self) -> None:
+    def test_our_own_leave_clashes_with_deliveries_and_releases(self) -> None:
         away = {"id": "jo-march", "name": "Jo Tern", "side": "unity", "start": "2027-02-24", "end": "2027-03-15"}
         self.edit("updates/draft.json", lambda d: d["leave"].extend([away, away | {"id": "lee-march",
                                                                                    "name": "Lee Moor", "side": "client"}]))
         leave = {entry["id"]: entry["clashes"] for entry in build_view(self.folder, "internal")["leave"]}
         self.assertEqual(leave["jo-march"], [
             {"kind": "key_date", "id": "K2", "text": "Delivery of Answer engine prototype"},
-            {"kind": "milestone", "id": "release-1", "text": "Milestone: Release 1"},
+            {"kind": "release", "id": "release-1", "text": "Release: Release 1"},
         ])
         self.assertEqual(leave["lee-march"], [])
 
@@ -933,22 +1018,13 @@ class PageTest(FolderTest):
         page = render(build_view(self.folder, "internal"), self.fonts())
         self.assertIn('font-family: "UA Saans"; src: url(data:font/ttf;base64,', page)
 
-    def test_the_client_page_opens_the_same_one_page_version_and_the_internal_page_has_none(self) -> None:
-        client = build_view(self.folder, "client")
-        def held(page: str) -> dict[str, Any]:
-            return json.loads(page.split('type="application/json">')[1].split("</script>")[0])
-        inside = held(render(client, self.fonts()))["one_page"]
-        self.assertNotIn("@font-face", inside)
-        self.assertEqual(held(inside), brief_view(client) | {"inside": True})
-        self.assertNotIn("one_page", held(render(build_view(self.folder, "internal"), self.fonts())))
-
-    def test_the_brief_includes_only_the_standalone_renderer(self) -> None:
-        page = render(brief_view(build_view(self.folder, "client")), self.fonts())
-        self.assertIn('class="tile"', page)
-        self.assertIn("Export as PDF", page)
-        for hidden in ("Past updates", "data-tab", "data-step", "<nav", "<details", "subtasks",
-                       "linear.app", "BA-1", "override", "tracker_issue", "ddrs", "cdrs", "gantt"):
-            self.assertNotIn(hidden, page)
+    def test_no_client_or_project_is_named_in_the_pages_own_code(self) -> None:
+        """Another project's page differs only in the data it is given."""
+        page = render(build_view(self.folder, "client"), self.fonts())
+        before, rest = page.split('type="application/json">')
+        code = before.split("</title>")[1] + rest.split("</script>", 1)[1]
+        for name in (PROJECT["client"], PROJECT["name"], "Harbour"):
+            self.assertNotIn(name, code)
 
     def test_both_pages_are_written_once_an_update_is_published(self) -> None:
         written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
@@ -1067,11 +1143,10 @@ class EdgeTest(FolderTest):
         self.folder.check()
         view = build_view(self.folder, "internal")
         blocker = view["blockers"][0]
-        self.assertEqual({k: blocker[k] for k in ("owner", "since", "waiting_days", "holds_up", "why_it_matters")},
-                         {"owner": None, "since": None, "waiting_days": None, "holds_up": [], "why_it_matters": None})
-        self.assertEqual([(a["kind"], a["name"], a["who"], a["note"]) for a in (view["asks"][0], view["asks"][-1])],
-                         [("blocker", "The client coordinates the go-live", None, None),
-                          ("question", "Approve the intro line", None, None)])
+        self.assertEqual({k: blocker[k] for k in ("owner", "since", "holds_up", "why_it_matters")},
+                         {"owner": None, "since": None, "holds_up": [], "why_it_matters": None})
+        self.assertEqual(view["questions"], [{"id": "intro-line", "question": "Approve the intro line", "answer_owner": None,
+                                              "unlocks": None, "task_id": None, "task": None}])
 
     def test_an_owner_given_only_as_an_organisation_is_allowed_and_listed_for_naming(self) -> None:
         for owner in ("Harbour & Vale", "Unity and Harbour & Vale", "unity advisory"):
@@ -1089,13 +1164,11 @@ class EdgeTest(FolderTest):
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"test-accounts": done}))
         self.assertIn("the deliverable it waits for is complete", self.problems())
 
-    def test_two_client_blockers_on_one_deliverable_both_show_in_its_place(self) -> None:
+    def test_two_client_blockers_may_wait_for_one_deliverable(self) -> None:
         second = DRAFT["blockers"][0] | {"id": "second-wait", "summary": "VPN access for the booking system"}
         self.edit("updates/draft.json", lambda d: d["blockers"].append(second))
-        asks = build_view(self.folder, "internal")["asks"]
-        self.assertEqual([(a["kind"], a["name"]) for a in asks if a["kind"] in ("blocker", "work")], [
-            ("blocker", "Test accounts for the booking system"), ("blocker", "VPN access for the booking system"),
-            ("work", "Early testers named")])
+        self.folder.check()
+        self.assertEqual([b["deliverable"] for b in build_view(self.folder, "internal")["blockers"]], ["test-accounts", "test-accounts"])
 
     def test_a_changed_id_kind_is_a_removal_and_an_addition(self) -> None:
         def promote(plan: dict[str, Any]) -> None:
@@ -1107,14 +1180,20 @@ class EdgeTest(FolderTest):
         self.edit("plan.json", promote)
         override = {"status": "not_started", "reason": "Planned", "since": "2027-02-05"}
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"staff-screen": override}))
-        moved = build_view(self.folder, "internal")["history"][0]["moved"]
+        moved = moved_in_draft(self.folder)
+        assert moved is not None
         self.assertIn("first-designs", [i["id"] for i in moved["added"]])
         self.assertIn("first-designs", [i["id"] for i in moved["removed"]])
 
-    def test_going_backwards_is_reported(self) -> None:
+    def test_a_reopened_item_is_told_to_the_team_and_shown_on_no_page(self) -> None:
         self.edit("updates/draft.json", lambda d: d["issue_states"].update({"BA-1": "started"}))
-        moved = build_view(self.folder, "internal")["history"][0]["moved"]
+        moved = moved_in_draft(self.folder)
+        assert moved is not None
         self.assertIn("list-sources", [i["id"] for i in moved["went_back"]])
+        view = build_view(self.folder, "internal")
+        self.assertNotIn("went_back", json.dumps(view))
+        step = next(s for g in view["groups"] for t in g["tasks"] for s in t["subtasks"] if s["id"] == "list-sources")
+        self.assertEqual((step["status"], step["changed"]), ("in_progress", None))
 
     def test_a_blocked_step_blocks_its_task(self) -> None:
         blocked = {"status": "blocked", "reason": "Waiting on accounts", "since": "2027-02-01"}

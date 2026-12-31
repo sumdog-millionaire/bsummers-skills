@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--fonts", type=Path, required=True, help="the Unity brand pack's fonts folder (UA Saans and UA Saans Mono)")
     build.add_argument("--preview", action="store_true",
                        help="write the client page and the brief as the draft would publish them; nothing is published")
-    build.add_argument("--pdf", action="store_true", help="also save the client page and the brief as PDFs, using Chrome or Edge")
+    build.add_argument("--pdf", action="store_true", help="also print the client page's Milestones as a PDF, using Chrome or Edge")
     step("publish", "freeze the draft as this week's published update")
 
     args = parser.parse_args(argv)
@@ -101,7 +101,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.preview:
                 _print_to_confirm(folder, now)
             for page in list(written) if args.pdf else []:
-                if not page.stem.endswith("-internal"):
+                # Any page prints as its Milestones page, so the client's page gives the only PDF there is.
+                if "-client" in page.name.removeprefix(folder.project()["id"]):
                     try:
                         written.append(write_pdf(page))
                     except DataError as error:

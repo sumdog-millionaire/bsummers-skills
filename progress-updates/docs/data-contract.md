@@ -18,7 +18,8 @@ docs/progress/
 ```
 
 All text is UTF-8. Dates are exactly `YYYY-MM-DD`; timestamps are exactly `YYYY-MM-DDTHH:MM:SSZ`
-(UTC). IDs are lowercase letters, digits and hyphens. A value the data should supply is never
+(UTC). IDs are lowercase letters, digits and hyphens. An ID never changes once published, even when its name does,
+since it is how each update is compared with the last. A value the data should supply is never
 defaulted: a missing or malformed field fails `progress-updates check` with the field's path. The
 check runs in stages (project, plan, published updates, draft) because each relies on the one
 before, and it lists every problem in the first stage that has any.
@@ -40,8 +41,7 @@ before, and it lists every problem in the first stage that has any.
 
 The plan is owned by the team, not by Linear. A refresh only works out statuses against it. Its
 wording, order and dates change only when the person running the skill approves the change in the
-grilling, because rebuilding the structure from Linear titles has dropped and reworded agreed items
-in the past.
+grilling.
 
 ```json
 {
@@ -79,26 +79,35 @@ in the past.
 }
 ```
 
-- **Groups** are the Gantt's row headings, in the order shown. A plan has at least one group, and
-  each group at least one task. A group or task may carry a one-sentence `summary`, shown under its name.
-- **Tasks** are the bars. `start` and `end` are inclusive dates inside the engagement. `changes` is the
+The page calls some of these by other names: a group is a **phase**, a task is a **milestone**, a sub-task
+is a **step**, a milestone is a **release**, and a deliverable from the client is an **action**. This file uses the keys.
+
+- **Groups** are the phases, in the order shown. A plan has at least one group, and each group at least one task.
+  A group or task may carry a one-sentence `summary`, shown when it is opened.
+- **Tasks** are the boxes on Milestones and the bars inside a phase on the Gantt. `start` and `end` are inclusive
+  dates inside the engagement; the box shows the Monday of the week `end` is in ("w/c"). `changes` is the
   task's re-planning record, oldest first: each entry keeps the dates before the change and why it
-  changed, so the page can show the original plan against the current one. The first entry's
-  `start_was` and `end_was` are the baseline. Once an update has been published, a task whose dates
+  changed. It is the team's own record: no page shows it. Once an update has been published, a task whose dates
   differ from that update's plan must have a new `changes` entry holding the published dates, or the
   check fails: a date never moves without its reason. Published entries are never edited or removed; a
   task that moves twice between updates gets two, the first holding the published dates.
+  `possible: true` marks a task that may never be built. Its box says "If time allows, not counted", so the
+  client can plan for it, and leave it out of every count. Take the key out once the team decides to build it.
+  Each group needs at least one task that is not only possible.
 - **Sub-tasks** are client-facing outcomes. `name` is written for a client reader, never a Linear
   title. `issues` lists the Linear issue IDs that prove it, and may be empty only when this week's
   update holds a status override for it.
-- **Milestones** are dated points: releases, stage gates, handover. `detail` is an optional short
-  line shown under the name ("Answer engine"). `when` is an optional display form ("Mid-March") for
-  a date the team has only agreed roughly; `date` still places it.
+- **Milestones** are dated points: releases and handover. `detail` is an optional short name for what the
+  client gets ("Answer engine"), and the pages show it in place of `name` when it is there. `when` is an
+  optional display form ("Mid-March") for a date the team has only agreed roughly; `date` still places it.
+  `icon` is optional: `chat`, `robot`, `target`, `people`, `screen`, `data`, `microphone`, `shield` or `key`,
+  drawn on the Gantt, with a flag when it is left out. Each sits on the row of the first group to end on or
+  after its date, or of the last group to end when none does.
 - **Deliverables** are things handed over. `from` is `unity` or `client`. `due` is the agreed date,
-  or `null` when no date has been agreed, which the page shows as "No date agreed"; the key is never
+  or `null` when no date has been agreed, which the page shows as "No date set"; the key is never
   left out. `when` works as for milestones and needs a `due` date. A client deliverable carries an
-  `owner` (a name or a role, as the team presents it). `task` optionally ties it to a task.
-  `issues` follows the sub-task rule.
+  `owner` (a name or a role, as the team presents it). `task` ties it to a task, whose box then shows it;
+  one of ours with no `task` is on no page. `issues` follows the sub-task rule.
 
 ## The registers: client decisions and key dates
 
@@ -150,7 +159,8 @@ The `records` step, and `check` on every update's snapshot, hold the registers t
   least one decider. `supersedes` and `superseded_by` name other rows and pair up (A's
   `superseded_by` is B exactly when B's `supersedes` is A); a row is `superseded` exactly when it
   has a `superseded_by`, and every chain ends in a current row. `ddrs` is empty or DDR ids
-  separated by semicolons, such as `D12;D14`.
+  separated by semicolons, such as `D12;D14`. `options` may be empty; otherwise each line is one option, shown as
+  a bullet, and a bullet typed before it is dropped.
 - **Key dates**: the 7 columns in the format's order; `id` is `K` and a number, used once;
   `deliverable` is filled in; `planned_on`, and `deliver_on` are dates, `review_by` is a
   date or empty until it is agreed; `reviewers` is
@@ -165,7 +175,7 @@ so a past update always shows the plan, decisions and leave it was written again
 update is checked only against its own frozen plan, so a later change to the plan or the
 engagement dates never invalidates it.
 
-`start` begins a draft from the last published update, carrying forward its blockers, risks, questions,
+`start` begins a draft from the last published update, carrying forward its blockers, risks, unanswered questions,
 overrides and the leave that has not ended before the new `as_of`. `records` starts null every week, so
 last week's decisions are never published as this week's, and `check` fails until the `records` step has run.
 
@@ -182,14 +192,13 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `generated_at` | When the sources were read. Giving `tick` the same states again, or reading a register again, does not move it |
 | `published_at` | Null in a draft; set by `publish` |
 | `compared_to` | The previous publication's `id` and `published_at`, or null for the first update |
-| `headline` | One sentence, change first |
-| `health` | Optional. The team's own verdict, `{status, reason}`: `on_track`, `at_risk` or `off_track`, and why in one sentence. It is never worked out or carried forward; without it the page shows none |
-| `changes` | Up to three `{summary, why_it_matters}` items: what moved since the last update and why it matters to the client |
+| `headline` | One sentence, change first. Shown under Past updates |
+| `changes` | Up to three `{summary, why_it_matters}` items: what moved since the last update and why it matters to the client. Shown under Past updates |
 | `issue_states` | Every Linear issue the plan names, mapped to its Linear state type: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate`, or `deleted` for an issue Linear no longer has |
 | `overrides` | Status the team sets where Linear cannot show it: `{"<sub-task, deliverable, task or milestone id>": {"status", "reason", "since"}}` |
-| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page asks for it once, at the top of the list as needed now, and still says when it is past its date; several blockers may name the same one, and none may name a deliverable that is complete. Only `id`, `summary` and `side` are required. |
-| `risks` | `{id, summary, impact, mitigation, owner}` |
-| `questions` | `{id, question, answer_owner, unlocks}`; only `id` and `question` are required |
+| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. Each task it holds up is marked on Milestones. `deliverable` optionally names the client deliverable it is waiting for, whose row under Actions then says why it matters; several blockers may name the same one, and none may name a deliverable that is complete. Only `id`, `summary` and `side` are required. |
+| `risks` | `{id, summary, impact, mitigation, owner, task}`, all required but `task`: the task it threatens, which the page links to. `owner` is on the internal page only |
+| `questions` | `{id, question, answer_owner, unlocks, task, answer}`; only `id` and `question` are required. `task` is the task it is about. One with an `answer` is closed: it stays in this update, every page from then on lists it under Answered questions by this update's date, and `start` leaves it out of the next draft |
 | `records` | The register snapshot the `records` step wrote: `{cdrs, key_dates, ddr_built}` (see "The registers") |
 | `leave` | Planned leave, ours and the client's, asked in the weekly grilling: `{id, name, side, start, end}`. `side` is `unity` or `client`; `end` is not before `start`; IDs are unique. Write `name` as the registers write the person, since clashes are found by name. |
 | `plan` | Published updates only: the plan as it stood |
@@ -197,7 +206,8 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 
 Words the client reads (everything but IDs, `issues`, `issue_states`, `overrides` and the registers'
 `tracker_issue`, `ddrs` and links) may not name one of the plan's tracker issues, a Linear address or a DDR id its register holds: `check` refuses
-a draft that does. It asks about amounts of money, other trackers' tickets and anything else shaped like a DDR id,
+a draft that does. It asks about wording that says who does the work ("Led by ..."), a sub-task that shares an issue with a client deliverable, a decision or another sub-task, options written
+as one line, a risk or question with no `task`, amounts of money, other trackers' tickets and anything else shaped like a DDR id,
 which may be meant. It checks drafts only, since a published update is never changed. Review the wording as well: no
 check recognises every sensitive reference, and item IDs are in the client page's data, so keep them neutral.
 
@@ -213,81 +223,50 @@ check recognises every sensitive reference, and item IDs are in the client page'
 - A **milestone** is `completed` only by override; otherwise the page shows its date.
 - Statuses are `not_started`, `in_progress`, `completed` and `blocked`. `blocked` comes only from an
   override, directly or through a blocked sub-task.
-- The page adds two flags it works out from the dates: a task is **late** when its end date is
-  before `as_of` and it is not complete; a deliverable is **overdue** on the same test. A task named
-  in a client blocker's `holds_up` is **waiting on the client**.
+- A client deliverable is **overdue** when its date is before `as_of` and it is not complete. Nothing of
+  ours is ever marked late, moved or early, on any page: today's dates are shown and left at that.
 
-Every status shows as words beside its colour.
+### What the client sees of it
 
-### How decisions, key dates and leave are shown
+[how-the-pages-work.md](how-the-pages-work.md) says how the pages draw all this, for whoever changes the app. Someone
+running an update needs four facts:
 
-- **CDRs** are shown as chains: each current row (one nothing supersedes) with the rows it replaced,
-  oldest first. Open chains come first, by `decide_by` with undated ones last, then decided chains,
-  latest decision first. An open CDR is **overdue** when `decide_by` is before `as_of`, and **due
-  soon** when it falls from `as_of` to 14 days after. Anyone in `decided_by` who is not among the
-  `deciders` (names compared trimmed and ignoring case) is shown as deciding **outside** the agreed
-  list. A decided CDR is **built** when every DDR it names is built in
-  production, **partly** built when any is built or partly built, and **not yet** when all are unbuilt.
-  It is **not tracked** when `ddr_built` is `null` or lacks any DDR it names (or it names none): the
-  internal page then says the build is not tracked, and the client page says nothing. Each visible prior version counts as one
-  **revision**. Only a revision of an agreed decision counts under **Changes after agreement**.
-  Rewording an open question or moving its date counts only as a revision. The weekly change
-  log describes the two kinds separately.
-- **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A
-  `planned` key date is **late for delivery** (`delivery_overdue`) once `deliver_on` is before
-  `as_of`; a `delivered` one is **late for review** (`review_overdue`) once `review_by` is.
-  With no `review_by` the page says no review date is agreed.
-- **Leave** **clashes** (`kind`, `id`, `text`) with a key date not yet `reviewed` whose
-  delivery-to-review window overlaps it, when the person is one of its reviewers (`Review of
-  <deliverable>`), and with an open CDR whose `decide_by` falls inside it, when the person is one of
-  its deciders (`Decision due: <subject>`). Our own team's leave (`side` `unity`) also clashes with
-  a `planned` key date whose `deliver_on` falls inside it (`Delivery of <deliverable>`) and a
-  milestone not yet completed whose date does (kind `milestone`, `Milestone: <name>`).
-- The chart covers the engagement, original stage dates, reporting date, key dates, open decisions, handovers and leave. Dates that
-  several decisions or deliverables share take one mark with a count. A key date is named by the words
-  before its first colon where space is short; the table under the chart gives all of them.
-- **What the client owes** is one list (`asks`): blockers on their side first, then, once, how many open
-  decisions have no agreed decider, then reviews, open decisions and their unfinished deliverables by
-  date, then questions. The summary shows the first six and counts the rest.
-- **What comes next** (`coming_up`) holds only what is still ahead. Our own dates that have passed are
-  counted in one line above it. A stage that ends on the day it hands something over is named once, by
-  what it hands over.
-- A CDR row that was asked and replaced before any update showed it is left out of the client page's
-  history, since the client never saw it. The team's page keeps it.
-- **History** lists each CDR row under one kind at most: `changed` for a new row that supersedes
-  a decided one, `restated` for one that supersedes a question not yet decided, `decided` for a row that is new and decided or has just become decided, and
-  `new_decisions` for any other new row. A question decided since the last update is `decided` even when
-  it was reworded first or changed again after. An undecided row replaced before the next update is skipped, and the row
-  that replaced it is compared with the last one an update showed. `key_dates` lists every key date that is new or whose
-  `deliver_on` or `status` changed: `{id, deliverable, was_deliver_on, deliver_on, was_status,
-  status}`, the `was_` fields null for a new one.
+- A decision shows in a task's box only when the row's `milestone` gives the task's name word for word. `check` asks about
+  an open one that names no task or milestone in the plan, and says nothing about a decided one.
+- Everything is written for the client to read except Linear issues and addresses, the reasons for hand-set statuses, the
+  record of moved dates, leave, the owner of a risk or of a blocker or deliverable of ours, how far a decision is built, and
+  each CDR's tracker issue and DDR ids. That includes a decision's reasons and evidence, and a blocker on any side.
+- A decision or a client deliverable whose date is before `as_of` says "Was due".
+- Key dates are on no page. Leave is on the internal page's Gantt only, and pointing at it lists what it clashes with.
 
-## The pages
+### An example of what a draft holds
 
-`progress-updates build` writes three self-contained HTML files from the folder:
+Only the fields someone edits by hand; the commands fill in the rest.
 
-- **client**: the latest published update only. It is built from published data, so an unfinished
-  draft or plan never stops it.
-- **brief** shows the project, client, reporting date, headline and week. Each phase contains only
-  its name and stages. Each stage carries its name, its status and its steps' names and states, which stay folded until opened.
-  The first four requests follow the published priority order, with an overall request count.
-  The page includes no summaries, stage dates, history, decision register or links to other views.
-  The client page holds a copy, without the fonts, that its **One-page version** button opens.
-- **internal**: the draft if there is one, otherwise the latest published update. It adds Linear
-  links, an "Internal" and a "Draft" marker, and the reason for every status the team set by hand.
-  An unfinished draft stops this page, and `build` lists why.
-
-The client page carries everything in the update and the plan except Linear issue IDs and
-addresses, the reasons for hand-set statuses, and each CDR's tracker issue and DDR ids. Everything
-else is written for the client to read: names, re-planning reasons, every blocker (whichever side),
-risks with their mitigation, open questions, leave and every cell of the registers shown. Write
-those fields for a client reader.
-
-The client and internal pages carry every earlier published update as it stood (`past`), built from its
-own frozen data, so one link opens any week. Their history says what moved each week, how many of the
-plan's steps were complete (a task with no sub-tasks counts as one step), and how each task's dates
-have changed against the original plan.
-
-`build --preview` writes the client page and the brief from a copy of the folder in which the draft has
-been published, so what is approved is what is later published; both say "Preview, not published". `build --pdf` prints the client
-page and the brief with Chrome or Edge.
+```json
+{
+  "headline": "Every booking source is mapped, so testing the answers can start on Monday.",
+  "changes": [
+    {"summary": "The answer engine now finishes on 26 March, not 12 March, because the test accounts arrived later than planned.",
+     "why_it_matters": "Release 1 is still in mid-March, with a smaller set of answers."}
+  ],
+  "overrides": {
+    "testers-named": {"status": "completed", "reason": "Sent by email on 3 February", "since": "2027-02-03"}
+  },
+  "blockers": [
+    {"id": "test-accounts", "summary": "We cannot test bookings until the test accounts arrive.", "side": "client",
+     "owner": "Lee Moor", "since": "2027-02-01", "holds_up": ["answer-engine"], "why_it_matters": "Release 1 depends on it."}
+  ],
+  "risks": [
+    {"id": "languages", "summary": "Guests may ask in languages we have not tested.", "impact": "Some answers could be wrong.",
+     "mitigation": "We are testing the five most common languages first.", "owner": "Jo Tern", "task": "answer-engine"}
+  ],
+  "questions": [
+    {"id": "winter-hours", "question": "Which hotels open late in winter?", "task": "answer-engine"},
+    {"id": "feedback", "question": "Who looks after the guest survey?", "answer": "The guest services team.", "task": "answer-engine"}
+  ],
+  "leave": [
+    {"id": "jo-february", "name": "Jo Tern", "side": "unity", "start": "2027-02-15", "end": "2027-02-19"}
+  ]
+}
+```

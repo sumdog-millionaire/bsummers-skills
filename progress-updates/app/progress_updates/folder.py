@@ -15,6 +15,7 @@ from typing import Any
 from .history import Snapshot, index, task_changes
 from .model import (
     DOUBTFUL_WORDS,
+    NAMED_WORKER,
     PUBLISHED_PROJECT,
     SCHEMA_VERSION,
     Check,
@@ -34,6 +35,8 @@ from .model import (
     read_records,
 )
 from .status import IGNORED, issue_status, resolve
+
+_WORTH_A_LINE = "Is it worth a line in this week's changes?"
 
 
 class ProgressFolder:
@@ -96,12 +99,12 @@ class ProgressFolder:
         if (today - as_of).days > 6:
             notes.append(f"This update is dated {as_of}, {(today - as_of).days} days ago: is that still the date it is for? "
                          "If not, correct as_of and read the sources again")
-        # Nothing completes a milestone but the team saying so, and one left alone reads as late.
-        notes += [f"{m['name']}: reached? It was due on {m['date']}, and the client sees it as late until it is set complete by hand"
+        # Nothing completes a milestone but the team saying so.
+        notes += [f"{m['name']}: reached? It was due on {m['date']}, and the page does not show it as reached until it is set complete by hand"
                   for m in plan["milestones"]
                   if date.fromisoformat(m["date"]) <= as_of and draft["overrides"].get(m["id"], {}).get("status") != "completed"]
         if publications:
-            notes += _moved_without_reason(publications[-1][1]["plan"], plan)
+            notes += _moved_dates(publications[-1][1]["plan"], plan)
         records = draft["records"]
         prior_dates = publications[-1][1]["records"]["key_dates"] if publications else []
         previous = {row["id"]: row["deliver_on"] for row in prior_dates}
@@ -109,13 +112,28 @@ class ProgressFolder:
             old = previous.get(row["id"])
             current = row["deliver_on"]
             if old and old != current:
-                notes.append(f"{row['deliverable']}: last time we said {old}, now {current}. Does the update say why?")
-            elif not old and current != row["planned_on"]:
-                notes.append(f"{row['deliverable']}: was {row['planned_on']} agreed with the client? "
-                             f"The page compares delivery on {current} to that date.")
+                notes.append(f"{row['deliverable']}: moved from {old} to {current}. {_WORTH_A_LINE}")
         missing = [row["id"] for row in records["cdrs"] if row["status"] == "open" and not json.loads(row["deciders"])]
         if missing:
-            notes.append(f"Who decides {', '.join(missing)}? If still unknown, the page asks the client to name the deciders.")
+            notes.append(f"Who decides {', '.join(missing)}? If still unknown, the page says 'To be agreed'.")
+        named = {task["name"] for group in plan["groups"] for task in group["tasks"]} | {m["name"] for m in plan["milestones"]}
+        notes += [f"{row['id']} is needed for '{row['milestone']}', which is no milestone or release in the plan, so no milestone can show it: "
+                  "which one is it?" for row in records["cdrs"] if row["status"] == "open" and row["milestone"] and row["milestone"] not in named]
+        homeless = [row["id"] for row in records["cdrs"] if row["status"] == "open" and not row["milestone"]]
+        if homeless:
+            notes.append(f"{', '.join(homeless)}: no milestone is named, so no milestone can show it. Which one does it hold up?")
+        notes += _said_twice(plan, records["cdrs"], publications[-1][1]["plan"] if publications else None)
+        notes += [f"'{item[words]}' names no milestone, so selecting it leads nowhere: which milestone is it about?"
+                  for kind, words in (("risks", "summary"), ("questions", "question"))
+                  for item in draft[kind] if "task" not in item and "answer" not in item]
+        one_paragraph = [row["id"] for row in records["cdrs"] if row["status"] == "open" and len(row["options"].splitlines()) == 1]
+        if one_paragraph:
+            notes.append(f"The options of {', '.join(one_paragraph)} are one line, so the page shows one bullet: does each option need a line of its own?")
+        workers = [f"{path} ({found.group()})"
+                   for path, text in client_words(plan, draft, "updates/draft.json", self.project())
+                   for found in NAMED_WORKER.finditer(text)]
+        if workers:
+            notes.append(f"Wording that says who does the work, which the client may not need to know: {'; '.join(workers)}")
         notes += [f"{items[key]['name']}: still {override['status'].replace('_', ' ')}? It was set by hand and has not been touched since the last update"
                  for key, override in draft["overrides"].items()
                  if override["status"] != "completed" and before.get(key) == override]
@@ -232,8 +250,8 @@ class ProgressFolder:
     def start(self, as_of: date, now: datetime) -> dict[str, Any]:
         """Begin this week's draft from the last published update.
 
-        Blockers, risks, questions, overrides and leave not yet over carry forward for the grilling to
-        confirm or clear. The headline, changes, issue states and register snapshot start empty: the
+        Blockers, risks, unanswered questions, overrides and leave not yet over carry forward for the grilling
+        to confirm or clear. The headline, changes, issue states and register snapshot start empty: the
         skill fills them from this week's sources, and `check` fails until it has, so last week's
         decisions are never published as this week's.
         """
@@ -255,7 +273,8 @@ class ProgressFolder:
             "overrides": dict(last[1]["overrides"]) if last else {},
             "blockers": list(last[1]["blockers"]) if last else [],
             "risks": list(last[1]["risks"]) if last else [],
-            "questions": list(last[1]["questions"]) if last else [],
+            # An answered question stays in the week it was answered, where every later page finds it.
+            "questions": [q for q in last[1]["questions"] if "answer" not in q] if last else [],
             "records": None,
             "leave": [entry for entry in last[1]["leave"] if entry["end"] >= as_of.isoformat()] if last else [],
         }
@@ -382,12 +401,47 @@ class ProgressFolder:
         temporary.replace(path)
 
 
-def _moved_without_reason(published: dict[str, Any], plan: dict[str, Any]) -> list[str]:
-    """Milestones and deliverables whose date moved: only a stage's move carries a reason, so the headline or a change must."""
+def _said_twice(plan: dict[str, Any], cdrs: list[dict[str, str]], published_plan: dict[str, Any] | None) -> list[str]:
+    """Steps of ours that share an issue with a client action, a decision or another step, so one job may be read twice.
+
+    Asked once: a step the last update already showed was kept on purpose.
+    """
+    theirs = {issue: item["name"] for item in plan["deliverables"] if item["from"] == "client" for issue in item["issues"]}
+    theirs |= {row["tracker_issue"]: row["subject"] for row in cdrs if row["status"] != "superseded" and row["tracker_issue"]}
+    seen = index(published_plan) if published_plan else {}
     notes = []
+    steps_by_issue: dict[str, list[str]] = {}
+    for group in plan["groups"]:
+        for task in group["tasks"]:
+            for step in task["subtasks"]:
+                if step["id"] in seen:
+                    continue
+                for issue in step["issues"]:
+                    steps_by_issue.setdefault(issue, []).append(step["name"])
+                shared = [issue for issue in step["issues"] if issue in theirs]
+                if not shared:
+                    continue
+                asked = " and ".join(sorted({repr(theirs[issue]) for issue in shared}))
+                if len(shared) == len(step["issues"]):
+                    notes.append(f"The step '{step['name']}' ({task['name']}) tracks only what the client is asked for in {asked}: "
+                                 "if it is the same work, take the step out")
+                else:
+                    notes.append(f"The step '{step['name']}' ({task['name']}) partly tracks what the client is asked for in {asked} "
+                                 f"({', '.join(shared)}): should it keep only our own work?")
+    notes += [f"{issue} is behind {len(names)} steps ({'; '.join(names)}), so they all tick together: which one does it prove?"
+              for issue, names in steps_by_issue.items() if len(names) > 1]
+    return notes
+
+
+def _moved_dates(published: dict[str, Any], plan: dict[str, Any]) -> list[str]:
+    """Stages, milestones and deliverables whose dates moved. No page points these out, so the team decides which to mention."""
+    before = {task["id"]: task for group in published["groups"] for task in group["tasks"]}
+    notes = [f"{task['name']}: moved from {was['start']} - {was['end']} to {task['start']} - {task['end']}. {_WORTH_A_LINE}"
+             for group in plan["groups"] for task in group["tasks"]
+             if (was := before.get(task["id"])) and (was["start"], was["end"]) != (task["start"], task["end"])]
     for kind, key in (("milestones", "date"), ("deliverables", "due")):
         was = {item["id"]: item[key] for item in published[kind]}
-        notes += [f"{item['name']}: moved from {was[item['id']] or 'no date'} to {item[key] or 'no date'}. Does the update say why?"
+        notes += [f"{item['name']}: moved from {was[item['id']] or 'no date'} to {item[key] or 'no date'}. {_WORTH_A_LINE}"
                   for item in plan[kind] if was.get(item["id"], item[key]) != item[key]]
     return notes
 

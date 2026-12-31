@@ -51,24 +51,15 @@ def font_faces(fonts: Path) -> str:
 
 
 def render(view: dict[str, Any], fonts: Path) -> str:
-    faces = font_faces(fonts)
-    if view["page"] == "full" and view["audience"] == "client":
-        # The header's One-page version opens this. The page lends it the fonts, so they are held once.
-        view = view | {"one_page": _fill(brief_view(view) | {"inside": True}, "")}
-    return _fill(view, faces)
-
-
-def _fill(view: dict[str, Any], faces: str) -> str:
     # Every "<" in the embedded JSON becomes <, so no text in the data can open or close a tag.
     data = json.dumps(view, ensure_ascii=False).replace("<", "\\u003c")
     title = f"{view['project']['client']}: {view['project']['name']} - progress"
-    # The one-pager has its own renderer. No presentation controls or detail views ship with it.
-    layout = "brief" if view["page"] == "brief" else "page"
+    # The brief is drawn by the same script, from data that holds only what it shows.
     slots = {
         "title": title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"),
         "data": data,
-        "style": faces + (_PAGE / f"{layout}.css").read_text(encoding="utf-8"),
-        "script": (_PAGE / f"{layout}.js").read_text(encoding="utf-8"),
+        "style": font_faces(fonts) + (_PAGE / "page.css").read_text(encoding="utf-8"),
+        "script": (_PAGE / "page.js").read_text(encoding="utf-8"),
     }
     # The code's notes are for whoever changes it, not for a client who views the page's source.
     for slot in ("style", "script"):
@@ -140,4 +131,4 @@ def write_pdf(page: Path) -> Path:
             return pdf
     raise DataError([f"{pdf.name} was not written: " + (
         f"tried {', '.join(Path(b).stem for b in browsers)}" if browsers else "Google Chrome or Microsoft Edge is needed, and neither was found")
-        + ". Open the page and use Export as PDF instead"])
+        + ". Open the page and use its PDF button instead"])

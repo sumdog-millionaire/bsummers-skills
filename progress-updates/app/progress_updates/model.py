@@ -19,7 +19,8 @@ SCHEMA_VERSION = 3
 STATUSES = ("not_started", "in_progress", "completed", "blocked")
 ISSUE_STATES = ("triage", "backlog", "unstarted", "started", "completed", "canceled", "duplicate", "deleted")
 SIDES = ("client", "unity", "third_party")
-HEALTH = ("on_track", "at_risk", "off_track")
+# What a release may be drawn as on the Gantt; page.js holds a drawing for each, and a flag for a release with none.
+ICONS = ("chat", "robot", "target", "people", "screen", "data", "microphone", "shield", "key")
 # The registers' formats are CDR-FORMAT.md and KEY-DATES-FORMAT.md in mattpocock-skills' design-decision.
 CDR_COLUMNS = (
     "id",
@@ -267,12 +268,14 @@ def check_plan(plan: Any, project: dict[str, Any] | None, c: Check, where: str =
         c.text(group.get("name"), f"{g_path}.name")
         c.optional_text(group.get("summary"), f"{g_path}.summary")
         tasks = c.array(group.get("tasks"), f"{g_path}.tasks")
-        if not tasks:
-            c.fail(f"{g_path}.tasks", "must not be empty")
+        if not any(isinstance(task, dict) and "possible" not in task for task in tasks):
+            c.fail(f"{g_path}.tasks", "must hold at least one task that is not only possible")
         for t_index, task_value in enumerate(tasks):
             t_path = f"{g_path}.tasks[{t_index}]"
             task = c.mapping(task_value, t_path)
-            c.exact_keys(task, {"id", "name", "start", "end", "subtasks"}, {"changes", "summary"}, t_path)
+            c.exact_keys(task, {"id", "name", "start", "end", "subtasks"}, {"changes", "summary", "possible"}, t_path)
+            if "possible" in task and task["possible"] is not True:
+                c.fail(f"{t_path}.possible", "must be true, or left out")
             task_ids.add(unique(task.get("id"), f"{t_path}.id"))
             c.text(task.get("name"), f"{t_path}.name")
             c.optional_text(task.get("summary"), f"{t_path}.summary")
@@ -307,7 +310,9 @@ def check_plan(plan: Any, project: dict[str, Any] | None, c: Check, where: str =
     for m_index, milestone_value in enumerate(c.array(plan.get("milestones"), f"{where}.milestones")):
         m_path = f"{where}.milestones[{m_index}]"
         milestone = c.mapping(milestone_value, m_path)
-        c.exact_keys(milestone, {"id", "name", "date"}, {"detail", "when"}, m_path)
+        c.exact_keys(milestone, {"id", "name", "date"}, {"detail", "when", "icon"}, m_path)
+        if "icon" in milestone:
+            c.one_of(milestone["icon"], ICONS, f"{m_path}.icon")
         unique(milestone.get("id"), f"{m_path}.id")
         c.text(milestone.get("name"), f"{m_path}.name")
         in_engagement(c.day(milestone.get("date"), f"{m_path}.date"), f"{m_path}.date")
@@ -635,12 +640,7 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
         if len(c.problems) > before:
             return
         plan = update["plan"]
-    c.exact_keys(update, required, {"health"}, where)
-    if "health" in update:
-        health = c.mapping(update["health"], f"{where}.health")
-        c.exact_keys(health, {"status", "reason"}, set(), f"{where}.health")
-        c.one_of(health.get("status"), HEALTH, f"{where}.health.status")
-        c.text(health.get("reason"), f"{where}.health.reason")
+    c.exact_keys(update, required, set(), where)
     if update.get("schema_version") != SCHEMA_VERSION:
         c.fail(f"{where}.schema_version", f"must be {SCHEMA_VERSION}")
     if update.get("kind") != "progress-update":
@@ -710,15 +710,19 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
                 c.fail(f"{path}.deliverable", f"{target!r} is not a deliverable in the plan")
             elif side != "client" or deliverable["from"] != "client":
                 c.fail(f"{path}.deliverable", "only a client blocker can point at a client deliverable")
-    _check_items(update.get("risks"), f"{where}.risks", c,
-                 {"id", "summary", "impact", "mitigation", "owner"}, set(),
-                 {"summary", "impact", "mitigation", "owner"})
+    risks = _check_items(update.get("risks"), f"{where}.risks", c,
+                         {"id", "summary", "impact", "mitigation", "owner"}, {"task"},
+                         {"summary", "impact", "mitigation", "owner"})
     questions = _check_items(update.get("questions"), f"{where}.questions", c,
-                             {"id", "question"}, {"answer_owner", "unlocks"}, {"question"})
+                             {"id", "question"}, {"answer_owner", "unlocks", "task", "answer"}, {"question"})
     for index, question in enumerate(questions):
-        for key in ("answer_owner", "unlocks"):
+        for key in ("answer_owner", "unlocks", "answer"):
             if key in question:
                 c.text(question[key], f"{where}.questions[{index}].{key}")
+    for kind, items in (("risks", risks), ("questions", questions)):
+        for index, item in enumerate(items):
+            if "task" in item and not (isinstance(item["task"], str) and ids.get(item["task"]) == "task"):
+                c.fail(f"{where}.{kind}[{index}].task", f"{item['task']!r} is not a task in the plan")
 
     check_records(update.get("records"), c, f"{where}.records")
     leave = _check_items(update.get("leave"), f"{where}.leave", c,
@@ -739,9 +743,12 @@ DOUBTFUL_WORDS = re.compile(
     r"|[$£€]\s*\d[\d,.]*(?:k|m|bn)?\b|\b(?:GBP|USD|EUR)\s*\d[\d,.]*(?:k|m|bn)?\b"
     r"|\b\d[\d,.]*\s*(?:k|m|bn|thousand|million)?\s*(?:GBP|USD|EUR|pounds|euros?|dollars)\b")
 
+# Who on the team does the work is no concern of the client's, and ties the team to it, so it is asked about.
+NAMED_WORKER = re.compile(r"\b(?i:led|owned|built|run|written|designed) by [A-Z][\w'-]+")
+
 # Keys whose values never reach the client page, or hold IDs the page turns into names.
 _NOT_CLIENT_TEXT = frozenset({
-    "id", "issues", "issue_states", "overrides", "holds_up", "task", "compared_to", "ddr_built",
+    "id", "icon", "issues", "issue_states", "overrides", "holds_up", "task", "compared_to", "ddr_built",
     "tracker_issue", "ddrs", "supersedes", "superseded_by",
 })
 

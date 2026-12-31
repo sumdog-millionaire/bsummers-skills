@@ -11,36 +11,34 @@ skill's core is unchanged: the team owns the plan's shape and wording, and a ref
 
 ## The page
 
-A presentation of where the project stands, on one link for the whole project. It is talked through in
-five steps, with Back and Next always in the same place (the left and right arrow keys work too), and
-it ends on what the client is asked for.
+Three pages, on one link for the whole project, made to be shown on a shared screen each week and then
+read alone. With everything closed, the first two fit a laptop screen without scrolling. Each shows only the key
+information and keeps the rest one click away.
 
-| Step | Answers | Shows |
+| Page | Shows | One click away |
 | --- | --- | --- |
-| Summary | How is it going? | The headline, the team's verdict when it gives one, the week, stages complete, the next milestone and decisions needed; a row per phase; what changed since the last update; what comes next, beside what we need from the client in a calm blue |
-| Timeline | When? | A weekly Gantt starting with delivery and review dates, decision deadlines, handovers and leave clashes. Milestones and phases follow. A line marks the reporting date. The tables show the dates first agreed, how far they moved and any recorded reason. |
-| Progress | What has been done? | Every stage as a compact card tinted by its state (green complete, amber in progress, red blocked, grey not started), opening to its ticked steps, one at a time or all together with "Show every step". Then what each side hands over |
-| Risks | What could go wrong? | Our own blockers, then the risks and what we are doing about them. Left out when there are none |
-| Decisions and actions | What do you need from us? | Open, due within two weeks, decided, and changes after agreement. The revision total also includes changes to open questions. Filter the register by decider or milestone. Open questions show their options, recommendation and deadline. Decided records show the choice, reason, author, evidence, build status and history. A shortcut leads to the client's other actions. |
+| Milestones | A bar of five figures: milestones complete, project week, next release, decisions to make and actions to complete, each leading to its own detail. A box for every milestone, in its phase, with its status, the week it is due and how much it needs from the client. Blockers, risks and questions on the right, with a filter; with all three off, the milestones take the full width | A box opens in place, with the others in its row and all at one height: what it is for, our steps, then the client's. A phase's name opens all its boxes, one button opens every box, and another shows only the client's steps, open in their milestones. Anything in the right-hand bar leads to its milestone. Answered questions, by week, at the bottom of the bar |
+| Gantt | A bar for each phase, ending in an icon for what it delivers, with a line at the reporting date. Below, the dates the client has decisions and actions due | A phase opens to its milestones' bars. A date lists what is due on it |
+| Decisions and actions | One list at a time. Every row is closed: reference, title, who, date and status. A dotted box holds each milestone's rows, with its name in the border. The headings cut a list to one person or milestone | A decision's question, options and our recommendation and, once decided, the reason, who decided and what it replaced. What is already decided or done, in one closed line below |
 
-**Past updates**, in the header, is the archive and not a step: every week's presentation saved whole.
-Opening one gives that week's own steps, dates and decisions as they were given. It also shows the completed steps and total for each report, with a bar and a percentage. Two reports in one week each have their own row.
+Everything links to its counterpart: a decision inside a milestone opens that decision, and its milestone leads
+back. The links are ordinary ones, so the browser's Back works and ctrl+click opens a new tab. The left
+and right arrow keys move from page to page. Our own dates are never marked late, moved or early.
 
-**Export as PDF** saves the summary, or the whole update, whatever is filtered or folded on screen. A
-frame that blocks printing, such as Unity OS's, says to open the page full screen first.
+**Past updates**, in the header, is the archive: what was new each week, and that week's pages as they were given.
 
-Every status is written in words as well as its colour.
+**PDF** saves the Milestones page with every box closed, whichever page is open, on one sheet of A4, or two when the
+right-hand bar is long. A frame that
+blocks printing, such as Unity OS's, cannot save one, and the button there says to open the page full screen first.
 
-- The **client** page shows the latest published update. Issue IDs, Linear links and the reasons a
-  status was set by hand are left out of the page and its data.
-- The **brief** is a one-page delivery plan. It is a file of its own, to send to someone who needs nothing else,
-  and the client page's header has a **One-page version** button that opens the same page over the presentation. Each phase groups small boxes showing each stage's
-  name, status and completed step count. Opening a stage, a phase or every step keeps the same columns
-  and text size. Scroll for detail. Only the PDF scales to fit landscape A4. The brief lists up to four
-  client requests. Inside the presentation you can open the full list. The separate file contains only
-  the short list and the plan, including the steps. For just the overview, send the brief PDF with steps closed.
-- The **internal** page shows this week's draft, links every step to its Linear issues, and says why
-  any status was set by hand.
+Every status has its own symbol as well as its colour.
+
+- The **client** page shows the latest published update. Issue IDs, Linear links, the reasons a status was set by
+  hand and who on the team does the work are left out of the page and its data.
+- The **brief** is the Milestones page on its own, in a file to send to someone who needs nothing else. For the
+  overview without the steps, send the PDF.
+- The **internal** page shows this week's draft, links every step to its Linear issues, says why a milestone, step or
+  action has a status set by hand, and shows planned leave.
 
 ## How it works
 
@@ -58,6 +56,7 @@ progress-updates check │ start │ records │ tick │ moved │ build │ pu
 
 - [`docs/data-contract.md`](docs/data-contract.md) defines every file and how each status is
   worked out.
+- [`docs/how-the-pages-work.md`](docs/how-the-pages-work.md) says how the pages draw it, for whoever changes the app.
 - [`skills/progress-updates/SKILL.md`](skills/progress-updates/SKILL.md) is what the agent follows.
 - [`docs/decisions.md`](docs/decisions.md) records why it is built this way.
 
@@ -87,7 +86,7 @@ before the first run. Name the places to read, use `ask` for anything you will s
 > Prepare this week's progress update from the existing draft. Show me which sources you could
 > read, what changed and what still needs my decision. Stop at the preview.
 
-Check the reporting date, any dates described as having slipped and who owns each open decision.
+Check the reporting date, the plan's dates and who owns each open decision.
 The first publication sets the dates later updates are measured against.
 
 No source is required. A project with no Linear, no code or no recorded meetings is simply asked more.
@@ -102,6 +101,9 @@ uv tool run ruff check progress_updates tests
 uv tool run ty check --extra-search-path tests progress_updates tests
 ```
 
-The tests use a made-up project (`tests/fixture.py`) and need no network. Check a change to the page
-in a browser at 1140 wide (Unity OS's frame), 1440, 1920 and 390, on every page and step, with every
-stage open, and in the printed PDF.
+The tests use a made-up project (`tests/fixture.py`) and need no network. Nothing about a client is in the code: names, titles, dates and
+people come from the project's own files.
+
+Check a change to the page in a browser at 1536 × 750 (a laptop, less Chrome's own bars), 1280 × 640,
+1920 × 950 and 390 wide, on every page, with a phase, a box and a decision open, with the filters off,
+and in the printed PDF. Milestones and the Gantt must not scroll at the first three while everything is closed.

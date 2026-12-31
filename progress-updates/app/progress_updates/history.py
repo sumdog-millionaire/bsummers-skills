@@ -1,9 +1,8 @@
-"""What moved between two updates, and how each task's dates have moved since the original plan."""
+"""What moved between two updates."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 from typing import Any
 
 _DATE_KEYS = {"task": ("start", "end"), "deliverable": ("due",), "milestone": ("date",)}
@@ -44,7 +43,7 @@ def index(plan: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def moved(before: Snapshot, after: Snapshot) -> dict[str, list[dict[str, Any]]]:
-    """Everything that changed from one update to the next, grouped for the page's earlier updates."""
+    """Everything that changed from one update to the next, grouped for the `moved` command and the notes in open boxes."""
     old, new = index(before.plan), index(after.plan)
     result: dict[str, list[dict[str, Any]]] = {key: [] for key in MOVED_KEYS}
 
@@ -134,26 +133,6 @@ def _replaced(row: dict[str, str], by_id: dict[str, dict[str, str]],
         if row["decision"] or row["id"] in shown:
             return row
     return None
-
-
-def drift(plan: dict[str, Any]) -> list[dict[str, Any]]:
-    """Each re-planned task's original dates against its current ones, with every reason given."""
-    rows = []
-    for group in plan["groups"]:
-        for task in group["tasks"]:
-            changes = task.get("changes", [])
-            if not changes:
-                continue
-            first = changes[0]
-            slip = (date.fromisoformat(task["end"]) - date.fromisoformat(first["end_was"])).days
-            rows.append({
-                "id": task["id"], "name": task["name"], "group": group["name"],
-                "baseline": {"start": first["start_was"], "end": first["end_was"]},
-                "current": {"start": task["start"], "end": task["end"]},
-                "slip_days": slip,
-                "changes": [{"on": ch["on"], "reason": ch["reason"]} for ch in changes],
-            })
-    return rows
 
 
 def task_changes(plan: dict[str, Any]) -> dict[str, list[dict[str, str]]]:

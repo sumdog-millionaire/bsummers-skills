@@ -3,7 +3,7 @@
 
   const latest = JSON.parse(document.getElementById("progress-data").textContent);
   const app = document.getElementById("app");
-  // Unity OS and Folio show the page in a frame that blocks printing, so there Export says to open it full screen first.
+  // Unity OS and Folio show the page in a frame that blocks printing, so there the PDF button says to open it full screen first.
   const framed = window.parent !== window;
 
   // --- Text helpers --------------------------------------------------------------------------
@@ -23,917 +23,676 @@
   const longDate = (iso) => format(iso, { day: "numeric", month: "long", year: "numeric" });
   const midDate = (iso) => format(iso, { day: "numeric", month: "short", year: "numeric" });
   const shortDate = (iso) => format(iso, { day: "numeric", month: "short" });
-  const moment = (stamp) => new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
-  }).format(new Date(stamp));
-  const dayOf = (stamp) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(stamp));
-  const span = (start, end) => `<span class="num">${shortDate(start)} to ${shortDate(end)}</span>`;
-  const NO_DATE = "No date agreed";
-  const due = (item, key) => {
-    if (!item[key]) return NO_DATE;
-    return item.when
-      ? `${esc(item.when)} <span class="num">(${shortDate(item[key])})</span>`
-      : `<span class="num">${midDate(item[key])}</span>`;
+  const clock = (stamp) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).format(new Date(stamp));
+  const num = (text) => `<span class="num">${text}</span>`;
+  const span = (start, end) => num(`${shortDate(start)} to ${shortDate(end)}`);
+  const people = (list) => list.map((p) => `${esc(p.name)}${p.role ? ` <span class="quiet">(${esc(p.role)})</span>` : ""}`).join(", ");
+  const names = (list) => esc(list.map((p) => p.name).join(", "));
+  const unseen = (words) => `<span class="unseen">${words}</span>`;
+
+  // --- Icons: one line weight, one family ------------------------------------------------------
+
+  const line = (path, name = "") => `<svg class="icon ${name}" viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+  const caret = line("M7 4l6 6-6 6", "caret");
+  const arrow = line("M4 10h12 M11 5l5 5-5 5", "arrow");
+  const cross = line("M5 5l10 10 M15 5L5 15");
+  const filterIcon = line("M3 5h14 M6 10h8 M8.500 15h3");
+  const personIcon = line("M10 9.500a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600z M3.800 17c0-3.400 2.700-5.300 6.200-5.300s6.200 1.900 6.200 5.300");
+  const blockerIcon = line("M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M6.200 10h7.600", "blocker-icon");
+  const riskIcon = line("M10 2.600L18.200 17H1.800z M10 8v4 M10 14.300v.1", "risk-icon");
+  const questionIcon = line("M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M7.700 7.800a2.400 2.400 0 1 1 3.500 2.100c-.8.4-1.200.9-1.200 1.700 M10 14.200v.1", "question-icon");
+  // One drawing for each icon a release may name in the plan (ICONS in model.py), and a flag for one that names none.
+  const RELEASE_ICONS = {
+    flag: "M5 18V3 M5 3.500h10l-2.400 3.600L15 10.700H5",
+    chat: "M3 4h14v9H9l-4 3.500V13H3z",
+    robot: "M4 8h12v8H4z M10 8V4.500 M10 3.200v.1 M7.500 11.400v1.200 M12.500 11.400v1.200 M2 11v2.500 M18 11v2.500",
+    target: "M10 2.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15z M10 6.300a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z M10 9.900v.2",
+    people: "M7.500 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M2.500 16.500c0-3 2.200-4.700 5-4.700s5 1.700 5 4.700 M13.200 4a2.800 2.800 0 0 1 0 5.400 M14.500 12.100c1.900.5 3 2 3 4.400",
+    screen: "M2.500 4h15v10h-15z M7 17h6 M10 14v3",
+    data: "M4 5c0-1.300 2.700-2.300 6-2.300s6 1 6 2.300-2.700 2.300-6 2.300S4 6.300 4 5z M4 5v10c0 1.300 2.700 2.300 6 2.300s6-1 6-2.300V5 M4 10c0 1.300 2.700 2.300 6 2.300s6-1 6-2.300",
+    microphone: "M10 2.500A2.500 2.500 0 0 0 7.500 5v4a2.500 2.500 0 0 0 5 0V5A2.500 2.500 0 0 0 10 2.500z M5 9a5 5 0 0 0 10 0 M10 14v3.500",
+    shield: "M10 2.500L16.500 5v4.500c0 4-2.800 6.800-6.500 8-3.700-1.200-6.500-4-6.500-8V5z",
+    key: "M12.500 3a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9z M9.300 10.700L3 17 M5.500 14.500l2 2",
   };
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const howLong = (days) => days >= 14 && days % 7 === 0 ? plural(days / 7, "week", "weeks") : plural(days, "day", "days");
-  const names = (people) => people.map((p) => p.name).join(", ");
-  const caret = `<svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const arrow = `<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   const STATUS = { not_started: "Not started", in_progress: "In progress", completed: "Complete", blocked: "Blocked" };
-  const ICON = {
-    completed: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`,
-    in_progress: `<circle cx="8" cy="8" r="6.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 1.3a6.7 6.7 0 0 1 0 13.4z" fill="currentColor"/>`,
-    not_started: `<circle cx="8" cy="8" r="6.7" fill="none" stroke="currentColor" stroke-width="1.6"/>`,
-    blocked: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.6 8h6.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`,
+  const SHAPE = {
+    completed: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.600 8.300l2.200 2.200 4.600-4.800" fill="none" stroke="#fff" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/>`,
+    in_progress: `<circle cx="8" cy="8" r="6.900" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M8 1.100a6.900 6.900 0 0 1 0 13.800z" fill="currentColor"/>`,
+    not_started: `<circle cx="8" cy="8" r="6.900" fill="none" stroke="currentColor" stroke-width="1.600"/>`,
+    blocked: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.600 8h6.800" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>`,
   };
-  const icon = (status) => `<svg class="state-icon" data-status="${esc(status)}" viewBox="0 0 16 16" aria-hidden="true">${ICON[status]}</svg>`;
-  const chip = (status) => `<span class="chip" data-status="${esc(status)}">${STATUS[status]}</span>`;
-  // What the client hands over is done or not yet; "not started" is a word for our own work.
-  const clientChip = (status) => `<span class="chip" data-status="${esc(status)}">${{ not_started: "Not yet", completed: "Done" }[status] ?? STATUS[status]}</span>`;
-  const flag = (kind, text) => `<span class="chip" data-flag="${kind}">${esc(text)}</span>`;
-  // What the client owes is asked for warmly: their late items wear the ask colour, ours stay red.
-  const lateFlag = (clientOwned) => (clientOwned ? flag("ask", "Past its date") : flag("late", "Late"));
-  const CHANGED = { completed: "Done", started: "Started", blocked: "Blocked", unblocked: "Unblocked", went_back: "Moved back", replanned: "Dates moved", added: "Added" };
-  const HEALTH = { on_track: ["completed", "On track"], at_risk: ["in_progress", "At risk"], off_track: ["blocked", "Off track"] };
-  const doneCount = (items) => items.filter((t) => t.status === "completed").length;
-  // A set's state: complete when all are, blocked when any is, under way once any has started.
-  const stateOf = (items) => {
-    if (items.every((t) => t.status === "completed")) return "completed";
-    if (items.some((t) => t.status === "blocked")) return "blocked";
-    return items.some((t) => t.status !== "not_started") ? "in_progress" : "not_started";
-  };
-  const segments = (states) => `<span class="segbar" aria-hidden="true">${states.map((s) => `<span class="seg" data-status="${esc(s)}"></span>`).join("")}</span>`;
-  // Where space is short a key date goes by the words before its colon; the timeline's table says the whole of it.
-  const shortName = (text) => text.split(": ")[0];
-  const people = (list) => list.map((p) => `${esc(p.name)}${p.role ? ` <span class="role">(${esc(p.role)})</span>` : ""}`).join(", ");
+  const mark = (status) => `<svg class="mark" data-status="${esc(status)}" viewBox="0 0 16 16" aria-hidden="true">${SHAPE[status]}</svg>`;
+  const state = (status, words = STATUS[status]) => `<span class="state" data-status="${esc(status)}">${mark(status)}${words}</span>`;
+  const NOBODY = "To be agreed";
+  const NO_DATE = "No date set";
+  // Only what the client owes says that its date has passed, and in the calm colour of a request.
+  const dueWords = (item) => (item.when ? esc(item.when) : item.date ? num(shortDate(item.date)) : NO_DATE);
+  const wasDue = (item) => `<span class="tag">Was due ${dueWords(item)}</span>`;
 
-  // Finished items fold into one ticked line, everywhere, so what is left stands out.
-  const finishedFold = (id, label, content) => `<button class="done-head" type="button" aria-expanded="false" aria-controls="${id}" data-fold>${icon("completed")}<span>${label}</span>${caret}</button>
-    <div class="collapse" id="${id}" data-open="false"><div>${content}</div></div>`;
-  const section = (id, title, note, content, tools = "") => `<section class="block" id="${id}"><div class="block-head"><div><h2>${title}</h2>${note ? `<p>${note}</p>` : ""}</div>${tools}</div>${content}</section>`;
+  // The height beside the milestones on a printed sheet, in rem; the print rules in page.css set it.
+  const PAPER_SPACE = 48;
 
   // --- One update on the page ----------------------------------------------------------------
 
   // Opening an earlier update draws the page again from that update's own data; this ends the last drawing's listeners.
   let drawn = new AbortController();
-
-  function open(id, tab) {
-    const at = latest.history?.findIndex((entry) => entry.id === id) ?? 0;
-    draw(at > 0 ? { ...latest.past[id], history: latest.history.slice(at) } : latest, at > 0 ? id : null, tab);
+  // The address as [past week or null, page, what it points to]. The one-page version has no past weeks.
+  function whereTo() {
+    const parts = decodeURIComponent(location.hash.slice(1)).split("/");
+    return latest.past?.[parts[0]] ? parts : [null, ...parts];
   }
 
-  // Paper's own rules only apply while printing, so to measure a page they are switched on for a moment.
-  function asPaper(measure) {
-    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSMediaRule);
-    const media = rules.map((rule) => rule.media.mediaText);
-    rules.forEach((rule, at) => { rule.media.mediaText = media[at].includes("print") ? "all" : "not all"; });
-    try { measure(); } finally { rules.forEach((rule, at) => { rule.media.mediaText = media[at]; }); }
-  }
-  // The summary is made smaller until it and the header fit one A4 sheet, 1032 by 710 pixels inside its margins.
-  function fitSummary() {
-    const summary = document.getElementById("panel-summary");
-    if (!summary) return;
-    asPaper(() => {
-      app.style.width = "1032px";
-      let size = 1;
-      do { size -= .02; summary.style.zoom = size; }
-      while (size > .6 && summary.getBoundingClientRect().bottom - app.getBoundingClientRect().top > 710);
-      app.style.width = "";
-    });
+  function drawWeek(id) {
+    draw(id ? { ...latest.past[id], history: latest.history.slice(latest.history.findIndex((entry) => entry.id === id)) } : latest, id);
   }
 
-  function draw(data, pastId, openingTab) {
+  function draw(data, pastId) {
     drawn.abort();
     drawn = new AbortController();
     const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: drawn.signal });
+    // The one-page version is the Milestones page on its own, built from data that holds nothing else.
     const full = data.page === "full";
+    const { project, update, figures, groups, blockers, risks, questions, answered } = data;
     const internal = data.audience === "internal";
-    const client = data.project.client;
-    const update = data.update;
-    const isDraft = update.state === "draft";
-    const changedFlag = (item) => (item.changed ? flag("changed", `${CHANGED[item.changed]} since ${shortDate(update.compared_to)}`) : "");
+    const client = esc(project.client);
+    const clients = `${client}${client.endsWith("s") ? "'" : "'s"}`;
+    const tasks = groups.flatMap((group) => group.tasks);
+    // A past week's addresses begin with that week, so a link, a new tab and Back all stay in it.
+    const address = (page, target) => `#${pastId ? `${pastId}/` : ""}${page}${target ? `/${esc(target)}` : ""}`;
+    const link = (page, target, words, more = "") => `<a href="${address(page, target)}" ${more}>${words}</a>`;
+    const toMilestone = (item, more) => link("milestones", item.id, `<span>${esc(item.name)}</span>${arrow}`, `class="to-milestone" ${more ?? ""}`);
+
+    // --- The bar on top: five figures, each leading to its own detail ------------------------------
+
+    const ring = `<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${(figures.done / figures.total) * 100} 100"/></svg>`;
+    // What is past its date, then what is due within two weeks of the update, or the next date when nothing is.
+    function dueSoon({ open, late, soon, until, next }) {
+      if (!open) return "";
+      const words = [late && `${late} past ${late === 1 ? "its" : "their"} date`, soon ? `${soon} due by ${num(shortDate(until))}` : next && `next ${next.count} due ${num(shortDate(next.date))}`].filter(Boolean).join(", ");
+      return words ? words.replace(/^n/, "N") : NO_DATE;
+    }
+    function topBar() {
+      const { next_release: next, last_release: last, decisions, actions } = figures;
+      const release = next ?? last;
+      const figure = (page, target, name, value, note, more = "") => {
+        const words = `${more}<span class="figure-words"><span>${name}</span><b>${value}</b><small>${note}</small></span>`;
+        return full || page === "milestones" ? link(page, target, words, `class="figure"`) : `<span class="figure">${words}</span>`;
+      };
+      return `<div class="card top-bar">${[
+        figure("milestones", "in-progress", "Milestones complete", `${figures.done} of ${figures.total}`, `${figures.in_progress} in progress`, ring),
+        figure("gantt", "", "Project week", `${update.week} of ${update.weeks}`, `Handover ${num(shortDate(project.end))}`),
+        release ? figure("gantt", `release-${release.id}`, next ? "Next release" : "Last release", esc(release.detail ?? release.name), release.when ? esc(release.when) : num(shortDate(release.date))) : "",
+        figure("decisions", "open", "Decisions to make", decisions.open ? `${decisions.open} open` : "None open", dueSoon(decisions)),
+        figure("decisions", "actions", "Actions to complete", actions.open ? `${actions.open} open` : "None open", dueSoon(actions)),
+      ].join("")}</div>`;
+    }
+
+    // --- Milestones: a box each, in its phase, opening where it stands ------------------------------
+
+    // What happened to a milestone or a step since the last update.
+    const CHANGED = { completed: "Done", started: "Started", blocked: "Blocked", unblocked: "Unblocked", added: "Added" };
+    const changedSince = (item) => (item.changed ? `<small>${CHANGED[item.changed]} since ${num(shortDate(update.compared_to))}</small>` : "");
+    const holding = (taskId) => blockers.filter((b) => b.holds_up.some((task) => task.id === taskId));
+    const isDone = (item) => item.status === "completed";
+    // Which kinds the right-hand bar shows. Every week opens with all of them, so a choice made on one never hides another's.
+    const showing = { blocker: true, risk: true, question: true };
+    // The key above each page explains "Blocked" only in a week that has some.
+    const statuses = ["completed", "in_progress", "not_started", ...(tasks.some((task) => task.status === "blocked") ? ["blocked"] : [])];
 
     const sources = (source) => {
       if (!internal || !source) return "";
-      if (source.override) {
-        return `<p class="source-note">Status set by the team on <span class="num">${shortDate(source.override.since)}</span>: ${esc(source.override.reason)}</p>`;
-      }
-      const links = source.issues.map((issue) =>
-        `<a class="issue-link" href="${esc(issue.url)}" target="_blank" rel="noopener" title="${esc(issue.state)} in Linear">${esc(issue.id)}</a>`);
-      return links.length ? `<div class="sources">Linear: ${links.join("")}</div>` : "";
+      if (source.override) return `<p class="sources">Set by the team on ${num(shortDate(source.override.since))}: ${esc(source.override.reason)}</p>`;
+      return `<p class="sources">${source.issues.map((issue) => `<a href="${esc(issue.url)}" target="_blank" rel="noopener" title="${esc(issue.state)} in Linear">${esc(issue.id)}</a>`).join(" ")}</p>`;
     };
 
-    // --- Summary: the headline and where things stand ------------------------------------------
-
-    // How old the page is on the day it is read, so a page left between weekly meetings is never taken for today's.
-    function lastUpdated() {
-      const at = update.published_at ?? update.generated_at;
-      if (pastId) return `<span>Published <strong>${midDate(dayOf(at))}</strong></span>`;
-      const midnight = (time) => new Date(time).setHours(0, 0, 0, 0);
-      const days = Math.round((midnight(Date.now()) - midnight(at)) / DAY);
-      const ago = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
-      const age = days < 0 ? "" : `<span class="age">, ${ago}</span>`;
-      const said = `Last updated <strong>${midDate(dayOf(at))}</strong>${age}`;
-      // Updates are weekly, so past eight days a newer one is due.
-      return days > 8 ? `<span class="chip" data-flag="check"><span>${said}</span></span>` : `<span>${said}</span>`;
+    const stepList = (title, steps, each) => (steps.length ? `<section><h4>${title}<span>${steps.filter(isDone).length} of ${steps.length} done</span></h4><ul class="steps">${steps.map((step) => `<li>${mark(step.status)}${each(step)}</li>`).join("")}</ul></section>` : "");
+    const ourStep = (step) => `<span>${esc(step.name)}${unseen(`, ${STATUS[step.status]}`)}${changedSince(step)}${sources(step.source)}</span>`;
+    function clientStep(step) {
+      const kind = step.kind === "action" ? "Action" : "Decision";
+      const words = `<span>${esc(step.name)}${unseen(`, ${STATUS[step.status]}`)}</span><small><b class="kind" data-kind="${step.kind}">${kind}</b>${isDone(step) ? "" : step.late ? wasDue(step) : `<span class="by">${dueWords(step)}</span>`}</small>`;
+      return full ? link("decisions", step.id, words, `class="ask"`) : `<span class="ask">${words}</span>`;
     }
 
-    function facts() {
-      const { stages, next_milestone: next, decisions } = data.summary;
-      const moving = [stages.under_way && `${stages.under_way} under way`, stages.blocked && `${stages.blocked} blocked`,
-        stages.late && `${stages.late} late`].filter(Boolean).join(", ");
-      const waiting = decisions.overdue ? `${decisions.overdue} past ${decisions.overdue === 1 ? "its" : "their"} date`
-        : decisions.next_due ? `${decisions.due_then} due by <span class="num">${shortDate(decisions.next_due)}</span>` : "";
-      const share = stages.done / stages.total * 100;
-      const dial = `<svg viewBox="0 0 48 48" class="dial" aria-hidden="true"><circle cx="24" cy="24" r="20"/>
-        <circle cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="${share} 100" transform="rotate(-90 24 24)"/></svg>`;
-      const cells = [
-        ["stages", "Stages complete", `${stages.done} of ${stages.total}`, moving],
-        ["week", "Project week", `${update.week} of ${update.weeks}`, `Handover <span class="num">${midDate(data.project.end)}</span>`],
-        next && ["milestone", "Next milestone", esc(next.name), `${next.detail ? `${esc(next.detail)}, ` : ""}${due(next, "date")}`],
-        decisions.recorded ? ["needed", "Decisions needed", decisions.open ? `${decisions.open} open` : "None open", waiting || (decisions.open ? "No date agreed" : "")]
-          : ["needed", `Needed from ${esc(client)}`, data.asks.length ? plural(data.asks.length, "item", "items") : "Nothing", ""],
-      ].filter(Boolean);
-      return `<dl class="card facts">${cells.map(([kind, name, value, note]) => `<div class="metric-${kind}"><dt>${name}</dt><dd>${kind === "stages" ? dial : ""}<strong>${value}</strong>${note ? `<span>${note}</span>` : ""}</dd></div>`).join("")}</dl>`;
+    function boxBody(task) {
+      return `${task.summary ? `<p>${esc(task.summary)}</p>` : ""}${sources(task.source)}${changedSince(task)}
+        ${holding(task.id).map((b) => `<p class="in-the-way">${blockerIcon}<span>${esc(b.summary)}</span></p>`).join("")}
+        ${stepList("Our steps", task.subtasks, ourStep)}${stepList(`${clients} steps`, task.client_steps, clientStep)}
+        ${task.handed_over.length ? `<section><h4>What we hand over</h4><ul class="steps">${task.handed_over.map((d) => `<li>${mark(d.status)}<span>${esc(d.name)}<small>${dueWords({ when: d.when, date: d.due })}</small></span></li>`).join("")}</ul></section>` : ""}`;
     }
 
-    function phaseSaid(phase) {
-      const count = `${phase.stages.filter((s) => s === "completed").length} of ${phase.stages.length} complete`;
-      return { completed: STATUS.completed, not_started: STATUS.not_started }[phase.status] ?? `${STATUS[phase.status]}, ${count}`;
+    function box(task) {
+      const needed = task.client_steps.filter((step) => !isDone(step)).length;
+      const when = isDone(task) ? "Complete" : task.possible ? "If time allows, not counted" : `Due w/c ${num(shortDate(task.week))}`;
+      return `<li class="box" id="box-${esc(task.id)}" data-status="${task.possible ? "possible" : task.status}"><h3><button type="button" data-box="${esc(task.id)}" aria-expanded="false" aria-controls="steps-${esc(task.id)}">
+          ${mark(task.status)}<span class="box-name">${esc(task.name)}${unseen(`, ${STATUS[task.status]}`)}</span>${caret}
+          <span class="box-foot"><span>${when}</span>${task.status !== "blocked" && holding(task.id).length ? `<span class="held" title="A blocker holds this up">${blockerIcon}${unseen("A blocker holds this up")}</span>` : ""}${needed ? `<span class="needs">${personIcon}${needed}${unseen(` needed from ${client}`)}</span>` : ""}</span></button></h3>
+        <div class="box-body" id="steps-${esc(task.id)}" hidden>${boxBody(task)}</div></li>`;
     }
 
-    function phaseRows() {
-      const rows = data.summary.phases.map((phase) => {
-        const row = `<span class="phase-name">${icon(phase.status)}<span>${esc(phase.name)}</span></span>${segments(phase.stages)}
-          <span class="phase-said">${phaseSaid(phase)}${phase.late ? ` ${flag("late", `${phase.late} late`)}` : ""}</span><span class="phase-dates">${span(phase.start, phase.end)}</span>`;
-        return `<li><a class="phase-row" href="#phase-${esc(phase.id)}" data-tab="progress" data-goto="phase-${esc(phase.id)}">${row}${arrow}</a></li>`;
+    const linesOf = (group) => Math.ceil(group.tasks.length / 3);
+    const board = () => `<div class="board" style="--rows:${groups.map((group) => `${linesOf(group)}fr`).join(" ")};--lines:${groups.reduce((sum, group) => sum + linesOf(group), 0)}">${groups.map((group) =>
+      `<section class="phase" data-phase="${esc(group.id)}"><div class="phase-name"><h2><button type="button" data-open-phase aria-expanded="false"><span>${esc(group.name)}${unseen(", open or close its milestones")}</span>${caret}</button></h2><p>${group.done} of ${group.total} done</p>${group.summary ? `<p class="phase-summary" hidden>${esc(group.summary)}</p>` : ""}</div>
+        <ul class="boxes">${group.tasks.map(box).join("")}</ul></section>`).join("")}</div>`;
+
+    // --- The right-hand bar: blockers, risks and questions ------------------------------------------
+
+    const SIDES = { client: `With ${client}`, unity: "With Unity", third_party: "Outside both teams" };
+    const blockerItem = (b) => `<li><p class="said">${esc(b.summary)}</p>${b.holds_up.map((task) => toMilestone(task)).join("")}
+      <details><summary>More</summary><p>${[SIDES[b.side], esc(b.owner), b.since && `since ${num(shortDate(b.since))}`].filter(Boolean).join(", ")}</p>${b.why_it_matters ? `<p>${esc(b.why_it_matters)}</p>` : ""}</details></li>`;
+    const riskItem = (r) => `<li><p class="said">${esc(r.summary)}</p>${r.task_id ? toMilestone({ id: r.task_id, name: r.task }) : ""}
+      <details><summary>What it means, and our plan</summary><p>${esc(r.impact)}</p><p><b>What we are doing:</b> ${esc(r.mitigation)}</p>${internal ? `<p class="quiet">Owner: ${esc(r.owner)}</p>` : ""}</details></li>`;
+    // Questions about one milestone stand together under its name; any about none come last.
+    function questionItems() {
+      const about = [...new Set(questions.map((q) => q.task_id))].sort((a, b) => tasks.findIndex((t) => t.id === a) - tasks.findIndex((t) => t.id === b));
+      return [...about.filter(Boolean), ...about.filter((id) => !id)].map((id) => {
+        const asked = questions.filter((q) => q.task_id === id);
+        return `<li>${id ? toMilestone({ id, name: asked[0].task }) : ""}<ul class="asked">${asked.map((q) => `<li>${esc(q.question)}${q.answer_owner || q.unlocks ? `<small>${[esc(q.answer_owner), q.unlocks && `Affects: ${esc(q.unlocks)}`].filter(Boolean).join(". ")}</small>` : ""}</li>`).join("")}</ul></li>`;
       }).join("");
-      return `<section class="part"><h2>Phase progress</h2><div class="card list-card"><div class="phase-row list-head" aria-hidden="true"><span>Phase</span><span>Stages</span><span>Progress</span><span>Dates</span></div><ol>${rows}</ol></div></section>`;
+    }
+    const answers = answered.reduce((sum, week) => sum + week.questions.length, 0);
+    const KINDS = [
+      ["blocker", "Blockers", blockerIcon, blockers.length, blockers.map(blockerItem).join("")],
+      ["risk", "Risks", riskIcon, risks.length, risks.map(riskItem).join("")],
+      ["question", `Questions for ${client}`, questionIcon, questions.length, questionItems()],
+    ];
+    function sideBar() {
+      return `<aside class="card side" aria-label="Blockers, risks and questions"><div class="side-head"><h2>Blockers, risks and questions</h2>
+          <button type="button" class="button" data-filter-side aria-expanded="false" aria-controls="side-filter">${filterIcon}<span data-filter-words></span></button>
+          <div class="side-filter" id="side-filter" role="group" aria-label="Show" hidden>${KINDS.map(([kind, name, , count]) => `<label><input type="checkbox" data-show="${kind}">${kind === "question" ? "Questions" : name} (${count})</label>`).join("")}</div></div>
+        ${KINDS.map(([kind, name, icon, count, items]) => `<section data-kind="${kind}"><h3>${count ? icon : mark("completed")}${count ? `${name}${count > 1 ? ` (${count})` : ""}` : `No ${kind === "question" ? "open questions" : name.toLowerCase()}`}</h3>${count ? `<ul>${items}</ul>` : ""}</section>`).join("")}
+        <details class="answered" data-kind="question"><summary>Answered questions (${answers})</summary>${answers ? answered.map((week) => `<section><h4>${num(longDate(week.as_of))}</h4><ul class="asked">${week.questions.map((q) => `<li>${esc(q.question)}<b>${esc(q.answer)}</b></li>`).join("")}</ul></section>`).join("") : `<p class="quiet">None yet. Each answer will be kept here, by week.</p>`}</details></aside>`;
     }
 
-    const AHEAD = { milestone: "Milestone", key_date: "Key date", deliverable: "We hand over", stage: "Stage due to finish" };
-    const ASK = { deciders: "Decision owners", review: "Review", decision: "Decision", work: "To provide", question: "Question" };
-    const NO_DAY = { blocker: "Now", deciders: "First", question: "Open" };
-    const dayRow = (item, meta, note = "") => `<li class="day-row"><span class="day num">${item.date ? shortDate(item.date) : NO_DAY[item.kind] ?? "No date"}</span>
-      <div><span class="row-title">${esc(item.kind === "key_date" ? shortName(item.name) : item.name)}</span><span class="row-meta">${meta.filter(Boolean).join("")}</span>${note ? `<span class="row-note">${note}</span>` : ""}</div></li>`;
-    const askRow = (item) => dayRow(item, [item.late ? lateFlag(true) : "", item.kind === "blocker" ? "" : `<span>${ASK[item.kind]}</span>`, item.who ? `<span>${esc(item.who)}</span>` : "",
-      item.when ? `<span>${esc(item.when)}</span>` : "", full && item.since ? `<span>Open since <span class="num">${shortDate(item.since)}</span></span>` : ""], full ? esc(item.note) : "");
-
-    // The next few dates and asks, side by side; the rest are counted, and one press away on the full page.
-    function nextUp() {
-      const s = data.summary;
-      // On paper there is nothing to press, so the rest is only counted.
-      const more = (count, tab, words) => (!count || !full ? "" : `<button class="list-more" type="button" data-tab="${tab}">${words}${arrow}</button><p class="list-more" data-paper>And ${count} more</p>`);
-      // The brief has no room for a line that says so, so its headings give the count.
-      const of = (items, left) => (!full && left ? ` <span class="num">${items.length} of ${items.length + left}</span>` : "");
-      const panel = (title, rows, empty, foot) => `<section class="card list-card"><h3 class="list-head">${title}</h3>${rows ? `<ol>${rows}</ol>` : `<p class="empty">${empty}</p>`}${foot}</section>`;
-      const late = s.late ? `<li class="day-row"><span class="day" data-late>Late</span><div><span class="row-title">${plural(s.late, "date of ours has", "dates of ours have")} passed</span><span class="row-meta">${full ? "<span>Shown on the timeline</span>" : ""}</span></div></li>` : "";
-      const ahead = late + s.coming_up.map((item) => dayRow(item, [`<span>${AHEAD[item.kind]}</span>`,
-        item.detail ? `<span>${esc(item.detail)}</span>` : "", item.when ? `<span>${esc(item.when)}</span>` : ""])).join("");
-      return `${panel(`Coming up${of(s.coming_up, s.coming_up_more)}`, ahead, "No further dates are scheduled.", more(s.coming_up_more, "timeline", "See the whole timeline"))}
-        ${panel(`What we need from ${esc(client)}${of(s.asks, s.asks_more)}`, s.asks.map(askRow).join(""), "Nothing is waiting on you right now.",
-          more(s.asks_more, "decisions", `See all ${s.asks.length + s.asks_more}`))}`;
+    function milestonesPage() {
+      return `${topBar()}<div class="page-head"><h1>Milestones</h1><p class="key">${statuses.map((status) => state(status)).join("")}${blockers.some((b) => b.holds_up.length) ? `<span class="state">${blockerIcon}Held up by a blocker</span>` : ""}<span class="state"><span class="needs">${personIcon}</span>Needed from ${client}</span></p>
+          <div class="page-tools"><button type="button" class="button" data-show-side hidden>Show blockers, risks and questions</button>${tasks.some((task) => task.client_steps.length) ? `<button type="button" class="button" data-only-client></button>` : ""}<button type="button" class="button" data-open-boxes></button></div></div>
+        <div class="split">${board()}${sideBar()}</div>`;
     }
 
-    const opening = () => {
-      const health = update.health ? `<p class="health"><span class="chip" data-status="${HEALTH[update.health.status][0]}">${HEALTH[update.health.status][1]}</span>${esc(update.health.reason)}</p>` : "";
-      return `<section class="hero"><p class="hero-meta">${lastUpdated()}</p><h2 class="headline">${esc(update.headline)}</h2>${health}${facts()}</section>`;
-    };
-    const sinceWhen = () => (update.compared_to ? `Since ${longDate(update.compared_to)}` : "This week");
-    function progressChange() {
-      const { progress: now, previous_progress: before } = data.summary;
-      const total = `${now.steps_done} of ${now.steps} steps complete`;
-      if (!before) return total;
-      const previous = `${before.steps_done} of ${before.steps}`;
-      return now.steps_done === before.steps_done && now.steps === before.steps
-        ? `${total}, unchanged since the last update.`
-        : `${total}, compared with ${previous} at the last update.`;
-    }
+    // --- Gantt: a bar for each phase, ending in what it delivers, and what the client owes below ------
 
-    // The brief: the whole update on one screen, for someone with a minute. It is a page of its own, with nothing to open.
-    function briefPanel() {
-      const strip = data.summary.phases.map((phase) => `<li><span class="phase-name">${icon(phase.status)}<span>${esc(phase.name)}</span></span>${segments(phase.stages)}<span class="phase-said">${phaseSaid(phase)}${phase.late ? ` ${flag("late", `${phase.late} late`)}` : ""}</span></li>`).join("");
-      const changes = update.changes.map((c) => `<li class="brief-change">${esc(c.summary)}</li>`).join("");
-      return `${opening()}<ol class="card phase-strip">${strip}</ol>
-        <div class="brief-columns"><section class="card list-card"><h3 class="list-head">${sinceWhen()}</h3>${changes ? `<ol>${changes}</ol>` : `<p class="empty">${progressChange()}</p>`}</section>${nextUp()}</div>`;
-    }
-
-    function summaryPanel() {
-      // The first update has nothing to compare with, so its changes show as this week's news.
-      const finished = data.history[0].moved?.completed ?? [];
-      const done = finished.length ? `<ul class="recent-work">${finished.slice(0, 3).map((item) =>
-        `<li>${icon("completed")}<span><strong>Completed</strong> · ${esc(item.name)}</span></li>`).join("")}</ul>` : "";
-      const changes = !update.compared_to && !update.changes.length ? "" : `<section class="part"><h2>${sinceWhen()}</h2>${update.changes.length
-        ? `<div class="change-list">${update.changes.map((c) => `<article class="card change"><h3>${esc(c.summary)}</h3><p>${esc(c.why_it_matters)}</p></article>`).join("")}</div>`
-        : `<div class="card change progress-change"><p>${progressChange()}</p>${done}<button class="list-more" type="button" data-tab="past" data-goto="updates">Compare updates${arrow}</button></div>`}</section>`;
-      return `${opening()}${phaseRows()}<div class="lower summary-lists">${changes}<div class="part pair">${nextUp()}</div></div>`;
-    }
-
-    // --- Timeline (Gantt) --------------------------------------------------------------------
-
-    const grid = data.grid;
-    const gridStart = full ? toDay(grid.start) : 0;
-    const gridSpan = full ? toDay(grid.end) + DAY - gridStart : 1;
-    const pct = (iso, endOfDay = false) => (((toDay(iso) + (endOfDay ? DAY : 0)) - gridStart) / gridSpan) * 100;
+    const from = full ? toDay(data.grid.start) : 0;
+    const wide = full ? toDay(data.grid.end) + DAY - from : 1;
+    const pct = (iso, endOfDay = false) => ((toDay(iso) + (endOfDay ? DAY : 0) - from) / wide) * 100;
     const place = (start, end) => `left:${pct(start)}%;width:${pct(end, true) - pct(start)}%`;
-    const KEY_DATE = { planned: ["not_started", "Planned"], delivered: ["in_progress", "Delivered"], reviewed: ["completed", "Reviewed"] };
+    // A mark takes about 3.6% of the chart's width, so dates closer than that share one and none is drawn away from its day.
+    function byDate(items) {
+      const marks = [];
+      [...items].sort((a, b) => toDay(a.date) - toDay(b.date)).forEach((item) => {
+        const last = marks.at(-1);
+        if (last && pct(item.date) - pct(last[0].date) < 3.6) last.push(item);
+        else marks.push([item]);
+      });
+      return marks;
+    }
+    // "15 Jan", or "26 Feb to 1 Mar" for a mark that several days share.
+    const onDates = (items) => (items[0].date === items.at(-1).date ? num(shortDate(items[0].date)) : span(items[0].date, items.at(-1).date));
+    // Under its mark a shared range is short, "10–13 Feb", and drops the month when the next mark is close; its column gives it.
+    function underMark(items, next) {
+      const [first, last] = [items[0].date, items.at(-1).date];
+      if (first === last) return num(shortDate(first));
+      const month = (iso) => format(iso, { month: "short" });
+      if (next && pct(next[0].date) - pct(first) < 5.5) return num(`${format(first, { day: "numeric" })}–${format(last, { day: "numeric" })}`);
+      return num(month(first) === month(last) ? `${format(first, { day: "numeric" })}–${shortDate(last)}` : `${shortDate(first)}–${shortDate(last)}`);
+    }
+    const openDecisions = full ? data.cdrs.map((chain) => chain.current).filter((d) => d.status === "open") : [];
+    const lanes = full ? {
+      decisions: ["Decisions", byDate(openDecisions.filter((d) => d.decide_by).map((d) => ({ id: d.id, name: d.subject, who: names(d.deciders), date: d.decide_by, when: null, late: d.overdue })))],
+      actions: ["Actions", byDate(data.actions.filter((d) => d.due && !isDone(d)).map((d) => ({ id: d.id, name: d.name, who: esc(d.owner), date: d.due, when: d.when, late: d.overdue })))],
+    } : {};
 
-    function timelinePanel() {
-      const tasks = data.groups.flatMap((group) => group.tasks);
-      const openDecisions = data.cdrs.map((chain) => chain.current).filter((d) => d.status === "open");
-      // A month label needs about ten days of grid after it, or it runs off the edge.
+    function ganttPage() {
       const months = [];
-      for (let t = gridStart; t < gridStart + gridSpan - 10 * DAY; t += DAY) {
+      for (let t = from; t < from + wide; t += DAY) {
         const iso = new Date(t).toISOString().slice(0, 10);
-        if (iso.endsWith("-01") || t === gridStart) months.push(iso);
+        if (iso.endsWith("-01") || t === from) months.push(iso);
       }
-      const monthLabels = months.map((iso) => `<span class="month" style="left:${pct(iso)}%">${format(iso, { month: "short" })}${iso.endsWith("-01-01") || iso === months[0] ? `<span class="month-year"> ${format(iso, { year: "numeric" })}</span>` : ""}</span>`).join("");
-      const weekTicks = grid.weeks.map((iso) => `<span class="week-tick num" data-tick style="left:${pct(iso)}%">${format(iso, { day: "numeric" })}</span>`).join("");
-      const todayAt = pct(update.as_of);
-
-      // One mark per date, so a date with nine decisions takes one short label, not nine lines; the label opens the full list.
-      const lane = (title, kind, items, many, link) => {
-        if (!items.length) return "";
-        const dates = new Map();
-        items.forEach((item) => dates.set(item.date, [...(dates.get(item.date) ?? []), item]));
-        const marks = [...dates].sort(([a], [b]) => toDay(a) - toDay(b)).map(([date, here]) => {
-          const [first] = here;
-          const late = here.some((item) => item.late);
-          const state = here.every((item) => item.status === "completed") ? "completed" : "not_started";
-          const when = here.length === 1 && first.when ? esc(first.when) : shortDate(date);
-          const words = `<strong>${here.length === 1 ? esc(first.name) : `${here.length} ${many}`}</strong><small>${[here.length === 1 && first.detail ? esc(first.detail) : "",
-            state === "completed" && kind !== "decision" ? "done" : when].filter(Boolean).join(", ")}${late ? (kind === "decision" || kind === "client" ? ", past its date" : ", late") : ""}</small>${here.length > 1 ? `<span class="visually-hidden">: ${here.map((item) => esc(item.name)).join("; ")}</span>` : ""}`;
-          const label = link ? `<button class="marker-label" type="button" data-at="${pct(date)}" data-tab="${link}" data-goto="${link === "progress" ? `handover-${kind}` : kind === "decision" ? `due-${date}` : "actions"}">${words}</button>`
-            : `<span class="marker-label" data-at="${pct(date)}">${words}</span>`;
-          return `<span class="marker" data-kind="${kind}" data-status="${state}" data-late="${late}" style="left:${pct(date)}%"></span>${label}`;
-        }).join("");
-        return `<div class="g-row g-markers" data-markers><div class="g-label"><span class="task-name">${title}</span></div><div class="g-time">${marks}</div></div>`;
-      };
-      const handed = (side) => data.deliverables.filter((d) => d.from === side && d.due)
-        .map((d) => ({ name: d.name, detail: null, date: d.due, when: d.when, status: d.status, late: d.overdue }));
-      const milestones = lane("Milestones", "milestone", data.milestones.map((m) => ({ ...m, late: m.overdue })), "milestones");
-      const lanes = [
-        lane("Decisions due", "decision", openDecisions.filter((d) => d.decide_by)
-          .map((d) => ({ name: d.subject, detail: null, date: d.decide_by, when: null, status: "not_started", late: d.overdue })), "decisions", "decisions"),
-        lane(`From ${esc(client)}`, "client", handed("client"), "items", "progress"),
-        lane("From Unity", "unity", handed("unity"), "items", "progress"),
-      ].join("");
-
-      // The ids start with the kind, so a phase the plan calls "leave" is never mistaken for the leave rows.
-      const group = (id, title, range, rows) => `<div class="g-row g-group"><div class="g-label"><button class="g-fold" type="button" aria-expanded="true" aria-controls="chart-${id}" data-fold data-chart-group>${caret}<span>${title}</span></button></div>
-          <div class="g-time">${range ? `<span class="phase-bar" style="${place(range[0], range[1])}"></span>` : ""}</div></div>
-        <div class="collapse g-rows" id="chart-${id}" data-open="true"><div>${rows}</div></div>`;
-      const dates = lanes ? group("dates", "Decisions and deliverables", null, lanes) : "";
-      const keyDates = data.key_dates.length ? group("key-dates", "Key dates · delivery to review", null, data.key_dates.map(keyDateRow).join("")) : "";
-      const leave = data.leave.length ? group("leave", "Leave", null, data.leave.map(leaveRow).join("")) : "";
-      const phases = data.groups.map((g) => group(`phase-${esc(g.id)}`, esc(g.name),
-        [g.tasks.map((t) => t.start).sort()[0], g.tasks.map((t) => t.end).sort().at(-1)], g.tasks.map(taskRow).join(""))).join("");
-
-      const used = new Set(tasks.map((t) => t.status));
-      const legendItems = [
-        ...["completed", "in_progress", "blocked", "not_started"].filter((s) => used.has(s)).map((s) => `<span><span class="swatch" data-status="${s}"></span>${STATUS[s]}</span>`),
-        tasks.some((t) => t.late) && `<span><span class="swatch" data-late="true"></span>Late</span>`,
-        tasks.some((t) => t.baseline) && `<span><span class="swatch" data-baseline="true"></span>Original dates</span>`,
-        data.key_dates.some((k) => k.slip_days) && `<span><span class="legend-agreed"></span>Date agreed at the start</span>`,
-        data.leave.length && `<span><span class="swatch" data-kind="leave"></span>Leave</span>`,
-      ].filter(Boolean).join("");
-
-      const chart = `<div class="chart-tools"><div class="legend" aria-label="Key">${legendItems}</div>
-          <button class="button" type="button" data-action="chart-groups" aria-pressed="true">Show phases only</button></div>
-        <div class="gantt-wrap"><div class="gantt" style="--weeks:${grid.weeks.length}">
-          <div class="g-head" aria-hidden="true"><div class="g-row"><div class="g-label">Week of</div><div class="g-time">${monthLabels}${weekTicks}<span class="today-label" data-edge="${todayAt < 6 ? "start" : todayAt > 94 ? "end" : ""}" style="left:${todayAt}%">As of <span class="num">${shortDate(update.as_of)}</span></span></div></div></div>
-          <div class="g-body">${keyDates}${dates}${leave}${milestones}${phases}</div>
-          <span class="today" style="left:calc(var(--label) + (100% - var(--label)) * ${todayAt / 100})" aria-hidden="true"></span>
-        </div></div>`;
-      return `${section("timeline", "Timeline", `From ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.`, chart)}${keyDateTable()}${movedDates()}`;
-    }
-
-    // A key date's bar runs from delivery to the end of the client's review; a hollow mark shows the date first agreed.
-    function keyDateRow(k) {
-      const [state, word] = KEY_DATE[k.status];
-      const agreed = k.slip_days ? `<span class="agreed-mark" style="left:${pct(k.planned_on)}%" title="Agreed for ${shortDate(k.planned_on)}"></span>` : "";
-      const said = `${word}. Delivery ${shortDate(k.deliver_on)}, ${k.review_by ? `review by ${shortDate(k.review_by)}` : "no review date agreed"}${k.slip_days ? `, first agreed for ${shortDate(k.planned_on)}` : ""}.`;
-      return `<div class="g-row g-task g-review"><div class="g-label"><span class="task-name">${icon(state)}${esc(shortName(k.deliverable))}</span>${k.slip_days ? `<span class="task-meta">${flag("check", `${howLong(Math.abs(k.slip_days))} ${k.slip_days > 0 ? "later" : "earlier"} than agreed`)}</span>` : ""}</div>
-        <div class="g-time">${agreed}<span class="bar" data-status="${state}" data-late="${k.delivery_overdue}" style="${place(k.deliver_on, k.review_by ?? k.deliver_on)}"><span class="bar-text">${k.review_by ? span(k.deliver_on, k.review_by) : shortDate(k.deliver_on)}</span></span><span class="visually-hidden">${esc(said)}</span></div></div>`;
-    }
-
-    function keyDateTable() {
-      if (!data.key_dates.length) return "";
-      const rows = data.key_dates.map((k) => {
-        const [state, word] = KEY_DATE[k.status];
-        // A late delivery is ours, so it stays red; a slip agreed with the client is amber.
-        const flags = [k.delivery_overdue ? lateFlag(false) : "", k.review_overdue ? lateFlag(true) : "",
-          k.slip_days ? flag("check", `${k.slip_days > 0 ? "Later" : "Earlier"} than agreed by ${howLong(Math.abs(k.slip_days))}`) : ""].join("");
-        return `<tr><td class="name">${esc(k.deliverable)}</td><td class="due" data-col="Delivery"><span class="num">${midDate(k.deliver_on)}</span>${k.slip_days ? `<span class="sub">Agreed for <span class="num">${midDate(k.planned_on)}</span></span>` : ""}</td><td data-col="Review by">${k.review_by ? `<span class="num">${midDate(k.review_by)}</span>` : "Not agreed"}${k.reviewers.length ? `<span class="sub">${esc(names(k.reviewers))}</span>` : ""}</td><td><span class="chips"><span class="chip" data-status="${state}">${word}</span>${flags}</span></td></tr>`;
+      // A month with under twelve days on the chart before the next has no room for its name.
+      const named = months.filter((iso, at) => pct(months[at + 1] ?? data.grid.end) - pct(iso) > (12 * DAY / wide) * 100);
+      const today = pct(update.as_of);
+      const row = (kind, label, time, more = "") => `<div class="row" data-row="${kind}" ${more}><div class="label">${label}</div><div class="time">${time}</div></div>`;
+      const release = (r) => `<span class="pin" id="release-${esc(r.id)}" style="left:${pct(r.date, true)}%"${isDone(r) ? " data-done" : ""}>${line(RELEASE_ICONS[r.icon ?? "flag"])}</span>
+        <span class="pin-words" data-at="${pct(r.date, true)}"><b>${esc(r.detail ?? r.name)}</b><small>${isDone(r) ? "Done, " : ""}${r.when ? esc(r.when) : num(shortDate(r.date))}</small></span>`;
+      const phases = groups.map((group) => {
+        const rows = group.tasks.map((task) => row("milestone", link("milestones", task.id, esc(task.name)),
+          // The bar leads where the name does, so the keyboard stops only at the name.
+          link("milestones", task.id, mark(task.status), `class="bar" tabindex="-1" aria-hidden="true" data-status="${task.possible ? "possible" : task.status}" style="${place(task.start, task.end)}" title="${esc(task.name)}: ${shortDate(task.start)} to ${shortDate(task.end)}, ${task.possible ? "possible, if time allows" : STATUS[task.status].toLowerCase()}"`))).join("");
+        return `<div class="phase-rows" data-phase="${esc(group.id)}">${row("phase", `<button type="button" data-open-rows aria-expanded="false">${caret}<span><b>${esc(group.name)}</b><small>${group.done} of ${group.total} done</small></span></button>`,
+          `<span class="bar" data-status="${group.status}" style="${place(group.start, group.end)}" title="${esc(group.name)}: ${shortDate(group.start)} to ${shortDate(group.end)}">${mark(group.status)}<span class="bar-dates">${span(group.start, group.end)}</span>${unseen(STATUS[group.status])}</span>${data.releases.filter((r) => r.group_id === group.id).map(release).join("")}`)}
+          <div class="milestone-rows" hidden>${rows}</div></div>`;
       }).join("");
-      return section("key-dates", "Key dates", `What ${esc(client)} will be shown, and when.`,
-        `<div class="card table-card"><table class="key-date-table"><thead><tr><th scope="col">What you will see</th><th scope="col">Delivery</th><th scope="col">Review by</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+      const lane = ([kind, [title, marks]]) => row("lane", title, marks.map((items, at) => link("gantt", `${kind}-${items[0].date}`,
+        `<b>${items.length}</b><small aria-hidden="true">${underMark(items, marks[at + 1])}</small>${unseen(`${title}, ${onDates(items)}${items.some((item) => item.late) ? ", past its date" : ""}`)}`, `class="due"${items.some((item) => item.late) ? " data-late" : ""} title="${items.map((item) => esc(item.name)).join("\n")}" style="left:${pct(items[0].date)}%"`)).join("") || `<span class="quiet none">None with a date</span>`);
+      // Named people's time away is in the team's data only.
+      const leave = data.leave.map((l) => row("leave", `${esc(l.name)} away`, `<span class="bar" data-status="away" style="${place(l.start, l.end)}" title="${esc(l.clashes.map((c) => c.text).join("; "))}"></span>`)).join("");
+      return `<div class="page-head"><h1>Gantt</h1><p class="key">${statuses.map((status) => `<span class="state"><i class="swatch" data-status="${status}"></i>${STATUS[status]}</span>`).join("")}</p>
+          <div class="page-tools"><button type="button" class="button" data-open-all-rows></button></div></div>
+        <div class="card chart"><div class="lines" aria-hidden="true">${months.slice(1).map((iso) => `<i style="left:${pct(iso)}%"></i>`).join("")}<i class="today" style="left:${today}%"></i></div>
+          ${row("months", "", `${named.map((iso) => `<span class="month" style="left:${pct(iso)}%">${format(iso, { month: "short" })}</span>`).join("")}<span class="today-tag" style="left:${today}%">${num(shortDate(update.as_of))}</span>`, `aria-hidden="true"`)}
+          <div class="phases">${phases}</div>
+          <div class="lanes"><h2>Needed from ${client}</h2>${Object.entries(lanes).map(lane).join("")}${leave}</div></div>`;
     }
 
-    // Leave sits on the chart so a clash with a review or a decision shows early.
-    function leaveRow(l) {
-      const who = l.side === "client" ? client : "Unity";
-      const clash = l.clashes.map((c) => `<span class="task-meta">${flag("check", `Clash · ${c.text}`)}</span>`).join("");
-      return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${esc(l.name)} <span class="name-note">${esc(who)}</span></span>${clash}</div>
-        <div class="g-time"><span class="bar" data-kind="leave" style="${place(l.start, l.end)}"><span class="bar-text">${span(l.start, l.end)}</span></span></div></div>`;
+    // What the window lists for a date selected under "Needed from the client".
+    function dueDetail(target) {
+      const [, kind, day] = target.match(/^(decisions|actions)-(.+)$/) ?? [];
+      const items = kind && lanes[kind][1].find((marks) => marks.some((item) => item.date === day));
+      if (!items) return null;
+      // The heading has the date, so a row has its own only when several days share the mark.
+      const several = items[0].date !== items.at(-1).date;
+      return { title: `${lanes[kind][0]} needed from ${client}`, meta: several ? onDates(items) : `By ${onDates(items)}`, body: `<ul class="links">${items.map((item) =>
+        `<li>${link("decisions", item.id, `<span><b>${esc(item.name)}</b><small>${[item.who || "Who decides is to be agreed", item.late ? wasDue(item) : several && `by ${dueWords(item)}`].filter(Boolean).join(", ")}</small></span>${arrow}`)}</li>`).join("")}</ul>` };
     }
 
-    function taskRow(task) {
-      const baseline = task.baseline ? `<span class="baseline" style="${place(task.baseline.start, task.baseline.end)}"></span>` : "";
-      const said = `${STATUS[task.status]}${task.late ? ", late" : ""}. Planned ${shortDate(task.start)} to ${shortDate(task.end)}${task.baseline ? `, originally ${shortDate(task.baseline.start)} to ${shortDate(task.baseline.end)}` : ""}.`;
-      return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${icon(task.status)}${esc(task.name)}</span></div>
-        <div class="g-time">${baseline}<span class="bar" data-status="${esc(task.status)}" data-late="${task.late}" style="${place(task.start, task.end)}"><span class="bar-text">${span(task.start, task.end)}</span></span><span class="visually-hidden">${esc(said)}</span></div></div>`;
-    }
+    // --- Decisions and actions: one list at a time, every row closed until it is opened ---------------
 
-    // --- Progress: every stage as a card, every step ticked, then what each side hands over ----
+    // "Not built yet" is a note for the team, so only their data carries it.
+    const BUILT = { yes: "Built", partly: "Partly built", not_yet: "Not built yet", untracked: "Build not tracked" };
+    const part = (title, content) => (content ? `<section><h4>${title}</h4>${content}</section>` : "");
 
-    function progressPanel() {
-      const tasks = data.groups.flatMap((group) => group.tasks);
-      const used = new Set(tasks.flatMap((t) => [t.status, ...t.subtasks.map((s) => s.status)]));
-      const legend = ["completed", "in_progress", "blocked", "not_started"].filter((s) => used.has(s)).map((s) => `<span>${icon(s)}${STATUS[s]}</span>`).join("");
-      const folds = tasks.some((t) => t.subtasks.length);
-      // The same columns for every phase, so cards line up down the page: as few rows as fit, then the widest cards.
-      const rows = (cols) => data.groups.reduce((sum, group) => sum + Math.ceil(group.tasks.length / cols), 0);
-      const columns = (most) => Array.from({ length: most }, (_, i) => i + 1).reduce((best, cols) => (rows(cols) < rows(best) ? cols : best));
-      const grid = `--cols:${Math.max(3, columns(4))};--cols-wide:${Math.max(3, columns(5))}`;
-      const phases = data.groups.map((group) => {
-        const done = doneCount(group.tasks);
-        const state = stateOf(group.tasks);
-        return `<section class="phase" id="phase-${esc(group.id)}"><div class="phase-head"><div><h3>${esc(group.name)}</h3>${group.summary ? `<p>${esc(group.summary)}</p>` : ""}</div>
-            <span class="phase-count" data-status="${state}">${icon(state)}${done === group.tasks.length ? "Complete" : `${done} of ${group.tasks.length} complete`}</span></div>
-          <div class="stage-grid" style="${grid}">${group.tasks.map(stageCard).join("")}</div></section>`;
-      }).join("");
-      return `${section("plan", "Progress", "", phases, `<div class="block-tools"><div class="legend" aria-label="Key">${legend}</div>${folds
-        ? `<button class="button" type="button" data-action="stages" aria-pressed="false">Show every step</button>` : ""}</div>`)}${deliverables()}`;
-    }
-
-    function stageCard(task) {
-      const n = task.subtasks.length;
-      const done = doneCount(task.subtasks);
-      const meta = [
-        n ? `<span class="progress" data-status="${esc(task.status)}" aria-hidden="true"><span style="width:${(done / n) * 100}%"></span></span><span class="num">${done} of ${n} done</span>` : "",
-        task.status !== "completed" ? `<span>Due <span class="num">${shortDate(task.end)}</span></span>` : "",
-        task.late ? flag("late", "Late") : "",
-        task.waiting_on_client.length ? flag("ask", `Waiting on ${client}`) : "",
-        changedFlag(task),
-      ].join("");
-      const title = `<span class="stage-title">${icon(task.status)}<span class="stage-name">${esc(task.name)}<span class="visually-hidden">, ${STATUS[task.status]}</span></span></span>`;
-      const summary = task.summary ? `<p class="stage-summary">${esc(task.summary)}</p>` : "";
-      if (!n) {
-        return `<article class="stage" data-status="${esc(task.status)}"><div class="stage-head">${title}<span class="stage-meta">${meta}</span></div>
-          ${summary || sources(task.source) ? `<div class="stage-body">${summary}${sources(task.source)}</div>` : ""}</article>`;
-      }
-      // Every card starts folded, so a phase is taken in at a glance; "Show every step" opens them all.
-      const steps = task.subtasks.map((s) => `<li data-status="${esc(s.status)}">${icon(s.status)}<span class="step-name">${esc(s.name)}<span class="visually-hidden">, ${STATUS[s.status]}</span>${s.changed ? ` ${changedFlag(s)}` : ""}</span>${sources(s.source)}</li>`).join("");
-      return `<article class="stage" data-status="${esc(task.status)}">
-          <button class="stage-head" type="button" aria-expanded="false" aria-controls="steps-${esc(task.id)}" data-fold data-stage>${title}${caret}<span class="stage-meta">${meta}</span></button>
-          <div class="collapse" id="steps-${esc(task.id)}" data-open="false"><div><div class="stage-body">${summary}<ul class="steps">${steps}</ul></div></div></div></article>`;
-    }
-
-    function deliverables() {
-      const head = `<thead><tr><th scope="col">Deliverable</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>`;
-      const table = (items, side) => `<table class="deliverable-table">${head}<tbody>${items.map((d) => `<tr><td class="name">${esc(d.name)}${d.owner ? `<span class="sub">${esc(d.owner)}</span>` : ""}${d.task ? `<span class="sub">Part of ${esc(d.task)}</span>` : ""}${sources(d.source)}</td>
-        <td class="due" data-col="Due">${due(d, "due")}</td><td><span class="chips">${side === "client" ? clientChip(d.status) : chip(d.status)}${d.overdue ? lateFlag(side === "client") : ""}${changedFlag(d)}</span></td></tr>`).join("")}</tbody></table>`;
-      // A side with nothing to hand over is left out, so the two are never set against each other as a score.
-      const sides = [["unity", "Unity"], ["client", client]].map(([side, name]) => {
-        const items = data.deliverables.filter((d) => d.from === side);
-        const [left, done] = [items.filter((d) => d.status !== "completed"), items.filter((d) => d.status === "completed")];
-        return items.length ? `<section id="handover-${side}"><h3>From ${esc(name)}</h3><div class="card table-card">${left.length ? table(left, side) : ""}
-          ${done.length ? `<div class="done-fold">${finishedFold(`done-${side}`, `${plural(done.length, "item", "items")} finished`, table(done, side))}</div>` : ""}</div></section>` : "";
-      }).filter(Boolean);
-      return sides.length ? section("deliverables", "Deliverables", "", `<div class="${sides.length === 2 ? "pair" : ""}">${sides.join("")}</div>`) : "";
-    }
-
-    // --- Decisions and actions: what the client owes, then their decision record ---------------
-
-    const NOBODY = "Not agreed yet";
-    // No build claim where the production register is missing or incomplete.
-    const BUILT = { yes: ["completed", "Built"], partly: ["in_progress", "Partly built"], not_yet: ["not_started", "Not built yet"], untracked: ["not_started", "Build not tracked"] };
-    const list = (rows, name) => (rows.length ? `<dl class="${name}">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : "");
-
-    // One decision: what is asked, who decides and what it holds up, then the options beside our recommendation.
-    function decisionRecord(chain) {
+    function decisionBody(chain) {
       const d = chain.current;
-      const open = d.status === "open";
-      const before = chain.history[chain.history.length - 1];
-      // An open question replaced word for word has only had its date moved, so say that and no more.
-      const redated = before && !before.decision && before.question === d.question && before.decide_by && d.decide_by && before.decide_by !== d.decide_by;
-      const changeBox = redated ? `<div class="change-note"><strong>Date moved</strong> from <span class="num">${midDate(before.decide_by)}</span> to <span class="num">${midDate(d.decide_by)}</span></div>`
-        : before ? `<div class="change-note"><strong>${before.decision ? "Changes" : "Replaces"} ${esc(before.id)}</strong>, which ${before.decision ? `had decided: ${esc(before.decision)}` : `asked: ${esc(before.question)}`}</div>` : "";
-      const reasons = [
-        open && d.options ? ["Options", esc(d.options)] : null,
-        open && d.recommendation ? ["Our recommendation", esc(d.recommendation)] : null,
-        !open && d.rationale ? ["Why", esc(d.rationale)] : null,
-        !open && d.evidence ? ["Where it was agreed", esc(d.evidence)] : null,
-      ].filter(Boolean);
-      const facts = [
-        ["Who decides", d.deciders.length ? people(d.deciders) : "not agreed yet"],
-        !open ? ["Decided by", `${d.decided_by.length ? people(d.decided_by) : "not recorded"}${d.decided ? `, <span class="num">${midDate(d.decided)}</span>` : ""}`] : null,
-        d.milestone ? [open ? "Holds up" : "Milestone", esc(d.milestone)] : null,
-        d.raised === "requested" ? ["Raised by", `${esc(client)}, along the way`] : null,
-        internal && (d.tracker_issue || d.ddrs.length) ? ["Tracker and design records", esc([d.tracker_issue, ...d.ddrs].filter(Boolean).join(", "))] : null,
-      ].filter(Boolean);
-      const flags = [
-        open && d.decide_by ? flag("ask", `${d.overdue ? "Due date" : "Decide by"} ${midDate(d.decide_by)}`) : "",
-        d.overdue ? lateFlag(true) : "",
-        chain.history.some((h) => h.decision) ? flag("check", "Changed after being decided") : "",
-        d.outside_deciders.length ? flag("check", "Decided outside the agreed list") : "",
-        // "Untracked" is a gap in our own records, so only the team's page says so.
-        d.built ? `<span class="chip" data-status="${BUILT[d.built][0]}">${BUILT[d.built][1]}</span>` : "",
-      ].join("");
-      const history = chain.history.length ? `<details class="chain-history"><summary>History: ${[...chain.history, d].map((h) => esc(h.id)).join(", then ")}</summary><ol>${chain.history.map((h) =>
-        `<li><span class="record-id">${esc(h.id)}</span> ${h.decision ? `Decided: ${esc(h.decision)}` : `Asked: ${esc(h.question)}${h.decide_by ? ` Decide by <span class="num">${midDate(h.decide_by)}</span>` : ""}`}${h.decided ? `, <span class="num">${midDate(h.decided)}</span>` : ""}${h.decided_by.length ? `, by ${esc(names(h.decided_by))}` : ""}${h.outside_deciders.length ? ` ${flag("check", "Outside the agreed list")}` : ""}
-          ${h.rationale ? `<span class="sub">${esc(h.rationale)}</span>` : ""}${h.evidence ? `<span class="sub">${esc(h.evidence)}</span>` : ""}</li>`).join("")}</ol></details>` : "";
-      return `<article class="record" data-status="${esc(d.status)}" data-deciders="${esc(d.deciders.map((p) => p.name).join("|") || NOBODY)}" data-milestone="${esc(d.milestone || "Not recorded")}">
-        <div class="record-head"><span class="record-id">${esc(d.id)}</span><h4>${esc(d.subject)}</h4>${flags ? `<span class="chips">${flags}</span>` : ""}</div>
-        <p class="record-question">${esc(d.question)}</p>${d.decision ? `<p class="decision-text">${esc(d.decision)}</p>` : ""}
-        ${list(facts, "record-facts")}<div class="record-detail">${changeBox}${list(reasons, "record-reasons")}${history}</div></article>`;
+      const isOpen = d.status === "open";
+      const history = chain.history.map((h) => `<li>${h.decision ? `Decided: ${esc(h.decision)}` : `Asked: ${esc(h.question)}`}${h.decided ? `, ${num(midDate(h.decided))}` : h.decide_by ? `, by ${num(midDate(h.decide_by))}` : ""}${h.decided_by.length ? `, ${names(h.decided_by)}` : ""}${[h.rationale, h.evidence].filter(Boolean).map((words) => `<small>${esc(words)}</small>`).join("")}</li>`).join("");
+      return `<p class="question">${esc(d.question)}</p>${d.decision ? `<p class="answer">${mark("completed")}<b>${esc(d.decision)}</b></p>` : ""}
+        ${part("Options", isOpen && d.options.length ? (d.options.length > 1 ? `<ul class="bullets">${d.options.map((option) => `<li>${esc(option)}</li>`).join("")}</ul>` : `<p>${esc(d.options[0])}</p>`) : "")}
+        ${part("We recommend", isOpen && d.recommendation ? `<p>${esc(d.recommendation)}</p>` : "")}
+        ${part("Why", d.rationale ? `<p>${esc(d.rationale)}</p>` : "")}
+        ${part("Who decides", isOpen && d.deciders.some((p) => p.role) ? `<p>${people(d.deciders)}</p>` : "")}
+        ${part("Decided by", isOpen ? "" : `<p>${d.decided_by.length ? people(d.decided_by) : "Not recorded"}${d.outside_deciders.length ? ` <span class="tag">Decided outside the agreed list</span>` : ""}</p>`)}
+        ${part("Where it was agreed", d.evidence ? `<p>${esc(d.evidence)}</p>` : "")}
+        ${part("Before this", history && `<ul>${history}</ul>`)}
+        ${d.raised === "requested" ? `<p class="quiet">Raised by ${client} along the way.</p>` : ""}
+        ${internal ? part("For the team", `<p>${esc([d.tracker_issue, ...d.ddrs, d.built && BUILT[d.built]].filter(Boolean).join(", "))}</p>`) : ""}`;
     }
 
-    function revisionNote({ revisions, reversals }) {
-      if (!revisions) return `What ${esc(client)} has decided, and what is still open.`;
-      const total = plural(revisions, "revision", "revisions");
-      if (!reversals) return `${total} to open questions. No agreed decisions changed.`;
-      if (revisions === reversals) return `${total} ${revisions === 1 ? "to an agreed decision" : "to agreed decisions"}.`;
-      return `Of ${total}, ${revisions - reversals} came before a decision and ${reversals} came after.`;
-    }
-
-    function decisionsPanel() {
-      const actions = data.asks.filter((item) => item.kind !== "decision");
-      const actionList = section("actions", `Actions for ${esc(client)}`, "", actions.length
-        ? `<ol class="card list-card">${actions.map(askRow).join("")}</ol>` : `<div class="card empty">Nothing else is needed from ${esc(client)} right now.</div>`);
-      if (!data.cdrs.length) return actionList;
-
-      const s = data.cdr_summary;
-      const totals = [["Open", s.open], ["Due within 2 weeks", s.due_soon], ["Decided", s.decided], ["Changes after agreement", s.reversals]];
-      const nobody = data.cdrs.filter((c) => c.current.status === "open" && !c.current.deciders.length).length;
-      if (nobody) totals.push(["Decider not agreed yet", nobody]);
-      if (s.outside) totals.push(["Outside the agreed list", s.outside]);
-      const summary = `<dl class="card facts">${totals.map(([k, v]) => `<div><dt>${k}</dt><dd><strong>${v}</strong></dd></div>`).join("")}</dl>`;
-
-      const open = data.cdrs.filter((c) => c.current.status === "open");
-      const byDate = new Map();
-      open.forEach((chain) => byDate.set(chain.current.decide_by, [...(byDate.get(chain.current.decide_by) ?? []), chain]));
-      const group = (id, title, count, content) => `<section class="due-group" id="${id}"><h3>${title} <span class="count num">${count}</span></h3><div class="records">${content}</div></section>`;
-      const openGroups = [...byDate].map(([date, chains]) => group(`due-${date ?? "undated"}`, date ? `Decide by ${longDate(date)}` : NO_DATE, chains.length, chains.map(decisionRecord).join(""))).join("");
-      // Settled decisions fold like finished work; changes and decisions made outside the agreed list stay in view.
-      const decided = data.cdrs.filter((c) => c.current.status === "decided");
-      const shown = decided.filter((c) => c.history.length || c.current.outside_deciders.length);
-      const settled = decided.filter((c) => !shown.includes(c));
-      const decidedGroup = decided.length ? group("decided", "Decided", decided.length, `${shown.map(decisionRecord).join("")}${settled.length
-        ? `<div class="done-fold">${finishedFold("settled-decisions", plural(settled.length, "settled decision", "settled decisions"), settled.map(decisionRecord).join(""))}</div>` : ""}`) : "";
-
-      const deciders = [...new Set(data.cdrs.flatMap((c) => c.current.deciders.map((p) => p.name)))].sort();
-      const milestones = [...new Set(data.cdrs.map((c) => c.current.milestone || "Not recorded"))];
-      if (nobody) deciders.push(NOBODY);
-      const select = (key, label, all, values) => (values.length > 1 ? `<label class="filter"><span>${label}</span><select data-filter="${key}"><option value="">${all}</option>${values.map((v) => `<option>${esc(v)}</option>`).join("")}</select></label>` : "");
-      const tools = `<div class="filters">${select("decider", "Who decides", "Everyone", deciders)}${select("milestone", "Milestone", "Every milestone", milestones)}
-        <button class="button reset-filters" type="button" data-reset hidden>Clear filters</button>
-        <button class="button" type="button" data-action="decision-detail" aria-pressed="true">Hide details</button></div>`;
-      const jump = actions.length ? `<button type="button" class="button jump-actions" data-tab="decisions" data-goto="actions">${plural(actions.length, "action", "actions")} for ${esc(client)}${arrow}</button>` : "";
-      return section("decisions", "Decisions", revisionNote(s),
-        `${summary}${tools}<p class="card empty filter-empty" role="status" hidden>No decisions match. Clear a filter to see more.</p><div id="decision-list">${openGroups}${decidedGroup}</div>`, jump) + actionList;
-    }
-
-    // --- Risks: our own blockers, then the risks -----------------------------------------------
-
-    // The client's blockers are asks of them, so they are listed with their actions and not here.
-    const ourBlockers = full ? data.blockers.filter((b) => b.side !== "client") : [];
-    function risksPanel() {
-      const table = (heads, rows) => `<div class="card table-card"><table class="risk-table"><thead><tr>${heads.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-      const blockers = ourBlockers.length ? section("blockers", "Blockers", "", table(["Blocker", "What it holds up", "Who is on it"], ourBlockers.map((b) =>
-        `<tr><td class="name">${icon("blocked")}${esc(b.summary)}</td><td data-col="What it holds up">${[b.holds_up.length ? esc(b.holds_up.join(", ")) : "", esc(b.why_it_matters)].filter(Boolean).join(". ") || "Not known yet"}${b.since
-          ? `<span class="sub">${b.waiting_days > 0 ? `For ${howLong(b.waiting_days)}, since` : "Since"} <span class="num">${shortDate(b.since)}</span></span>` : ""}</td><td data-col="Who is on it">${b.owner ? esc(b.owner) : "Not agreed yet"}<span class="sub">${b.side === "unity" ? "On our side" : "Outside both teams"}</span></td></tr>`))) : "";
-      const risks = data.risks.length ? section("risks", "Risks", "", table(["Risk", "What it could mean", "What we're doing", "Owner"], data.risks.map((r) =>
-        `<tr><td class="name">${esc(r.summary)}</td><td data-col="What it could mean">${esc(r.impact)}</td><td data-col="What we're doing">${esc(r.mitigation)}</td><td data-col="Owner">${esc(r.owner)}</td></tr>`))) : "";
-      return blockers + risks;
-    }
-
-    // --- Past updates: every week's presentation, saved whole. An archive, so not one of the steps --
-
-    const MOVED = [
-      ["completed", "Completed"], ["started", "Started"], ["blocked", "Blocked"], ["unblocked", "No longer blocked"],
-      ["went_back", "Moved back"], ["replanned", "Dates moved"], ["added", "Added to the plan"], ["removed", "Removed from the plan"],
-      ["decided", "Decided"], ["new_decisions", "New decisions to make"], ["changed", "Decisions changed"], ["restated", "Questions re-dated or reworded"], ["key_dates", "Key dates"],
-      ["blockers_raised", "Blockers raised"], ["blockers_cleared", "Blockers cleared"],
+    // Every list on the page is the same row, so one glance down a column answers "who" or "by when".
+    const named = (list) => list.map((p) => p.name);
+    const changedMind = (chain) => chain.history.some((h) => h.decision);
+    const decisionRow = (chain) => {
+      const d = chain.current;
+      const isOpen = d.status === "open";
+      return { id: d.id, ref: d.id, title: d.subject, people: named(isOpen ? d.deciders : d.decided_by), date: isOpen ? d.decide_by : d.decided, when: null, late: d.overdue,
+        milestone: d.milestone, taskId: d.task_id, status: isOpen ? (changedMind(chain) ? "Open again" : "Open") : changedMind(chain) ? `<span class="tag">Changed</span>` : state("completed", "Decided"), body: decisionBody(chain) };
+    };
+    const actionRow = (d) => ({ id: d.id, ref: null, title: d.name, people: [d.owner], date: d.due, when: d.when, late: d.overdue, milestone: d.task, taskId: d.task_id,
+      status: state(d.status, isDone(d) ? "Done" : STATUS[d.status]), body: `${blockers.filter((b) => b.deliverable === d.id && b.why_it_matters).map((b) => `<p>${esc(b.why_it_matters)}</p>`).join("")}${sources(d.source)}` });
+    // Each list as [id, its tab, its rows still open, the name of its closed ones, those rows, its columns].
+    const lists = !full ? [] : [
+      ["open", "Decisions", data.cdrs.filter((c) => c.current.status === "open").map(decisionRow), "Decisions made", data.cdrs.filter((c) => c.current.status === "decided").map(decisionRow), ["Decision", "Who decides", "Needed by"]],
+      ["actions", "Actions", data.actions.filter((d) => !isDone(d)).map(actionRow), "Actions completed", data.actions.filter(isDone).map(actionRow), ["Action", "Who", "Needed by"]],
     ];
 
-    function movedItem(key, item) {
-      if (key === "replanned") {
-        const parts = Object.keys(item.now).filter((k) => item.now[k] !== item.was[k]).map((k) => {
-          const word = { start: "Start", end: "End", due: "Due", date: "Date" }[k];
-          return `${word} ${item.was[k] ? shortDate(item.was[k]) : NO_DATE.toLowerCase()} to ${item.now[k] ? shortDate(item.now[k]) : NO_DATE.toLowerCase()}`;
-        });
-        return `<li>${esc(item.name)} <span class="sub">${parts.join("; ")}${item.reason ? `: ${esc(item.reason)}` : ""}</span></li>`;
-      }
-      if (key === "went_back") return `<li>${esc(item.name)} <span class="sub">${STATUS[item.was]} to ${STATUS[item.now].toLowerCase()}</span></li>`;
-      if (key === "decided") return `<li>${esc(item.subject)} <span class="sub">${esc(item.decision)}</span></li>`;
-      if (key === "new_decisions") return `<li>${esc(item.subject)} <span class="sub">${item.decide_by ? `Decide by <span class="num">${shortDate(item.decide_by)}</span>` : NO_DATE}</span></li>`;
-      if (key === "key_dates") {
-        const moved = item.was_deliver_on && item.was_deliver_on !== item.deliver_on ? `Delivery ${shortDate(item.was_deliver_on)} to ${shortDate(item.deliver_on)}` : "";
-        const status = item.was_status !== item.status ? (item.was_status ? `${KEY_DATE[item.was_status][1]} to ${item.status}` : `Added, ${item.status}`) : "";
-        return `<li>${esc(item.deliverable)} <span class="sub">${[moved, status].filter(Boolean).join("; ")}</span></li>`;
-      }
-      if (key === "changed" || key === "restated") return `<li>${esc(item.subject)} <span class="sub">${esc(item.id)} changes ${esc(item.supersedes)}${item.decision ? `: ${esc(item.decision)}` : ""}</span></li>`;
-      if (key.startsWith("blockers")) return `<li>${esc(item.summary)}</li>`;
-      // Stages and their steps share these lists, so each says which it is; only steps are counted beside the headline.
-      const what = item.task ?? { task: "The whole stage", deliverable: "Deliverable", milestone: "Milestone" }[item.kind];
-      return `<li>${esc(item.name)} <span class="sub">${esc(what)}</span></li>`;
+    // Each list can be cut to one person, one milestone or both, from the heading of that column.
+    const CHOICES = { people: (item) => (item.people.length ? item.people : [NOBODY]), milestone: (item) => (item.milestone ? [item.milestone] : []) };
+    const valuesOf = (items, key) => [...new Set(items.flatMap(CHOICES[key]))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    function filter(items, key, label) {
+      const values = valuesOf(items, key);
+      if (values.length < 2) return "";
+      return `<select data-filter="${key}" aria-label="${label}"><option value="">${label}: all</option>${values.map((value, at) => `<option value="${at}">${esc(value)}</option>`).join("")}</select>`;
     }
+
+    const milestoneName = (item) => (item.taskId ? link("milestones", item.taskId, esc(item.milestone)) : esc(item.milestone));
+    // Under its milestone's name a row does not repeat it.
+    function listRow(item, [, who, when], underName) {
+      const cells = `${item.ref ? `<span class="ref">${esc(item.ref)}</span>` : ""}<b class="row-title">${esc(item.title)}</b><span data-col="${who}">${esc(item.people.join(", ")) || NOBODY}</span><span data-col="${when}">${item.late ? wasDue(item) : dueWords(item)}</span>
+        ${underName ? "" : `<span data-col="Milestone">${milestoneName(item)}</span>`}<span data-col="Status">${item.status}</span>`;
+      // A row with nothing more to say is not made to look as though it opens.
+      return `<li class="card item" id="item-${esc(item.id)}"${item.body ? "" : ` tabindex="-1"`}><div class="item-row">${item.body ? `<button type="button" aria-expanded="false" aria-controls="body-${esc(item.id)}" data-item="${esc(item.id)}">${unseen(esc(item.title))}</button>` : ""}${cells}${item.body ? caret : ""}</div>
+        ${item.body ? `<div class="item-body" id="body-${esc(item.id)}" hidden>${item.body}</div>` : ""}</li>`;
+    }
+
+    function decisionsPage() {
+      const rows = (items, columns, underName) => `<ul>${items.map((item) => listRow(item, columns, underName)).join("")}</ul>`;
+      // Rows for one milestone share a dotted box with its name. They come by date, so the milestone needed soonest is first.
+      const grouped = (items, columns) => [...new Set(items.map((item) => item.milestone))].map((milestone) => {
+        const its = items.filter((item) => item.milestone === milestone);
+        return `<fieldset class="group"><legend>${milestone ? milestoneName(its[0]) : "Not tied to a milestone"}</legend>${rows(its, columns, true)}</fieldset>`;
+      }).join("");
+      // Finished rows have headings of their own, since their date is when a decision was made and not when it was due.
+      function madeRows(id, made, what) {
+        const columns = id === "open" ? [what, "Decided by", "Decided on"] : [what, "Who", "Was needed by"];
+        return `<div class="item-row list-head">${id === "open" ? "<span>Ref</span>" : ""}${[...columns, "Milestone", "Status"].map((name) => `<span>${name}</span>`).join("")}</div>${rows(made, columns, false)}`;
+      }
+      return `<div class="page-head"><h1>Decisions and actions</h1><nav class="chooser" aria-label="Lists">${lists.map(([id, name, items]) => link("decisions", id, `${name}<span class="num">${items.length}</span>`, `data-list-link="${id}"`)).join("")}</nav>
+          <div class="page-tools"><button type="button" class="button" data-open-items hidden></button></div></div>${lists.map(([id, name, items, madeName, made, columns]) => `<section class="list" data-list="${id}" hidden>
+        ${items.length ? `<div class="item-row list-head">${id === "open" ? "<span>Ref</span>" : ""}<span>${columns[0]}${filter(items, "milestone", "Milestone")}</span><span>${filter(items, "people", columns[1]) || columns[1]}</span><span>${columns[2]}</span><span>Status</span></div>
+        <p class="filtered" hidden><span role="status"></span><button type="button" class="button" data-clear>Clear</button></p>${grouped(items, columns)}` : `<p class="card empty">No ${name.toLowerCase()} are needed from ${client} right now.</p>`}
+        <details class="made"><summary>${madeName} (${made.length})</summary>${made.length ? madeRows(id, made, columns[0]) : `<p class="quiet">None yet.</p>`}</details></section>`).join("")}`;
+    }
+
+    // --- Past updates: every week's page, saved whole. An archive, so not one of the pages ------------
 
     // Two updates for one date are told apart by the time each was published.
-    const entryName = (entry) => (entry.state === "draft" ? "This week's draft" : `${longDate(entry.as_of)}${latest.history.filter((e) => e.as_of === entry.as_of && e.published_at).length > 1
-      ? `, ${moment(entry.published_at).split(", ").at(-1)}` : ""}`);
-
-    function movedDates() {
-      if (!data.drift.length) return "";
-      return section("drift", "Dates that have moved", "Each stage's first agreed dates against today's, and why.",
-        `<div class="card table-card"><table class="drift-table"><thead><tr><th scope="col">Stage</th><th scope="col">Originally</th><th scope="col">Now</th><th scope="col">Moved by</th><th scope="col">Why</th></tr></thead><tbody>${data.drift.map((row) => {
-          const slip = row.slip_days === 0 ? "End date unchanged" : `${row.slip_days > 0 ? "Later by" : "Earlier by"} ${howLong(Math.abs(row.slip_days))}`;
-          return `<tr><td class="name">${esc(row.name)}<span class="sub">${esc(row.group)}</span></td><td data-col="Originally">${span(row.baseline.start, row.baseline.end)}</td><td data-col="Now">${span(row.current.start, row.current.end)}</td><td class="num" data-col="Moved by">${slip}</td><td data-col="Why">${row.changes.map((ch) => `<p><span class="num">${shortDate(ch.on)}</span>: ${esc(ch.reason)}</p>`).join("")}</td></tr>`;
-        }).join("")}</tbody></table></div>`);
-    }
-
-    // The whole project's updates, whichever week is open, so any week can be reached from any other.
-    function pastPanel() {
+    const entryName = (entry) => (entry.state === "draft" ? "This week's draft" : `${longDate(entry.as_of)}${latest.history.filter((e) => e.as_of === entry.as_of && e.published_at).length > 1 ? `, ${clock(entry.published_at)} UK time` : ""}`);
+    const weekAddress = (id) => (id === latest.history[0].id ? "#milestones" : `#${id}/milestones`);
+    function pastPage() {
       const { history } = latest;
-      const share = (p) => Math.round((p.steps_done / p.steps) * 100);
-      // Each point sits beside its report so two updates in the same week remain distinct.
-      const entries = history.map((entry, index) => {
-        const kinds = entry.moved ? MOVED.filter(([key]) => entry.moved[key].length) : [];
-        const before = history[index + 1]?.progress;
-        const more = before ? entry.progress.steps_done - before.steps_done : 0;
-        const detail = [
-          entry.changes.length ? `<div class="update-changes">${entry.changes.map((c) => `<p><strong>${esc(c.summary)}</strong> ${esc(c.why_it_matters)}</p>`).join("")}</div>` : "",
-          !entry.moved ? `<p class="sub">The first update. Each one after it is compared with the one before.</p>`
-            : kinds.length ? `<div class="moved">${kinds.map(([key, label]) => `<div><h4>${label} <span class="count num">${entry.moved[key].length}</span></h4><ul>${entry.moved[key].map((item) => movedItem(key, item)).join("")}</ul></div>`).join("")}</div>`
-              : `<p class="sub">Nothing in the plan moved.</p>`,
-        ].join("");
-        const here = entry.id === (pastId ?? history[0].id);
-        return `<article class="update"><div class="update-row"><h3 class="update-date">${entryName(entry)}${index === 0 ? ` <span class="chip" data-flag="plain">Latest</span>` : ""}</h3>
-            <div class="update-headline"><p>${entry.headline ? esc(entry.headline) : "Headline not written yet"}</p>
-              <button class="update-more" type="button" aria-expanded="false" aria-controls="moved-${index}" data-fold>${caret}<span>What moved that week</span></button></div>
-            <div class="update-progress"><p class="num">${entry.progress.steps_done} of ${entry.progress.steps} steps <strong>${share(entry.progress)}%</strong></p>
-              <span class="trend-track"><span style="width:${share(entry.progress)}%"></span></span>
-              ${before ? `<span class="sub num">${more ? `${Math.abs(more)} ${more > 0 ? "more" : "fewer"} complete` : "Same number of steps complete"}</span>` : ""}</div>
-            <button class="button" type="button" ${here ? `data-tab="summary"` : `data-open-update="${esc(entry.id)}"`}>Open<span class="visually-hidden">: the update for ${entryName(entry)}</span></button></div>
-          <div class="collapse" id="moved-${index}" data-open="false"><div><div class="update-body">${detail}</div></div></div></article>`;
-      }).join("");
-      const updates = section("updates", "Past updates", history.length > 1 ? "Each update shows the steps completed against the plan at that date."
-        : "This is the first update. Every future update will be saved here.", `<div class="card updates"><div class="update-row list-head" aria-hidden="true"><span>Update</span><span>Headline</span><span>Progress</span><span>Presentation</span></div>${entries}</div>`);
-
-      return updates;
+      return `<div class="page-head"><h1>Past updates</h1><p class="quiet">${history.length > 1 ? "What was new each week, and the pages as they were shown." : "This is the first update. Every future update will be saved here."}</p></div>
+        <ul class="past">${history.map((entry) => `<li class="card"><h2>${entryName(entry)}</h2><div><p><b>${entry.headline ? esc(entry.headline) : "Headline not written yet"}</b></p>${entry.changes.length ? `<ul class="bullets">${entry.changes.map((c) => `<li>${esc(c.summary)} <span class="quiet">${esc(c.why_it_matters)}</span></li>`).join("")}</ul>` : ""}</div>
+          <a class="button" href="${weekAddress(entry.id)}">Open${unseen(` the update for ${entryName(entry)}`)}</a></li>`).join("")}</ul>`;
     }
 
-    // --- Page --------------------------------------------------------------------------------
+    // --- The page ------------------------------------------------------------------------------------
 
-    const openCount = data.summary.decisions.open;
-    // The steps of the presentation, in the order a steering committee takes them. It ends on what we need from
-    // the client, so the meeting ends on it too. A step with nothing to say is left out.
-    const pages = !full ? [] : [
-      ["summary", "Summary", summaryPanel()],
-      ["timeline", "Timeline", timelinePanel()],
-      ["progress", "Progress", progressPanel()],
-      ourBlockers.length || data.risks.length ? ["risks", ourBlockers.length ? "Blockers and risks" : "Risks", risksPanel()] : null,
-      ["decisions", data.cdrs.length ? "Decisions and actions" : "Actions", decisionsPanel(), openCount],
-    ].filter(Boolean);
-
-    const badges = [
-      internal ? `<span class="mast-badge" data-kind="internal">Internal: not for ${esc(client)}</span>` : "",
-      isDraft || (latest.preview && !pastId) ? `<span class="mast-badge" data-kind="draft">${isDraft ? "Draft" : "Preview, not published"}</span>` : "",
-    ].join("");
+    const pages = [["milestones", "Milestones", milestonesPage()], ...(full ? [["gantt", "Gantt", ganttPage()], ["decisions", "Decisions and actions", decisionsPage()]] : [])];
+    const extra = full ? [["past", "Past updates", pastPage()]] : [];
+    const isDraft = update.state === "draft";
+    const badges = [internal ? `Internal: not for ${client}` : "", isDraft ? "Draft" : latest.preview && !pastId ? "Preview, not published" : ""].filter(Boolean).map((words) => `<span class="badge">${words}</span>`).join("");
     const reportDate = full && !isDraft ? entryName(data.history[0]) : longDate(update.as_of);
-    const dated = `<span class="mast-date">Update for <strong>${reportDate}</strong></span>`;
-    // One link for the whole project: every week's presentation opens from here. It is an archive, so it sits apart from the steps.
-    const toolIcon = (path) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    const archive = full ? `<button class="mast-button" type="button" data-archive>${toolIcon("M2 3v5h5 M2.5 8a7.6 7.6 0 1 1 .5 5 M10 6v4l3 2")}Past updates${latest.history.length > 1 ? ` <span class="num">(${latest.history.length - 1})</span>` : ""}</button>` : "";
-    const exportMenu = framed ? `<p>This window can't save a PDF. Open the page full screen and choose Export as PDF there, or ask the team for the PDF.</p>`
-      : `<button type="button" data-print="summary">Summary only<span>The summary for this update</span></button><button type="button" data-print="all">The whole update<span>All steps and decision records</span></button>`;
-    const download = toolIcon("M10 2v10 M6 8l4 4 4-4 M3 12v5h14v-5");
-    const exporter = full || framed ? `<button class="mast-button" type="button" popovertarget="export-menu">${download}Export as PDF</button><div class="export-menu" id="export-menu" popover>${exportMenu}</div>`
-      : `<button class="mast-button" type="button" data-print="all">${download}Export as PDF</button>`;
-    // A page of its own that opens over this one. A past week has none: this one shows the latest update.
-    const onePage = data.one_page && !pastId ? `<button class="mast-button" type="button" data-one-page>${toolIcon("M5 2.5h10v15H5z M8 6.5h4 M8 10h4 M8 13.5h2")}One-page version</button>` : "";
-    const stamp = latest.preview && !pastId ? `Preview, built ${moment(update.published_at)}` : update.published_at ? `Published ${moment(update.published_at)}` : `Draft, not yet shared. Sources read ${moment(update.generated_at)}`;
-    const linearLink = internal && data.project.linear_project_url ? `<a class="text-link" href="${esc(data.project.linear_project_url)}" target="_blank" rel="noopener">Open the project in Linear</a>` : "";
-    const count = (n) => (n ? ` <span class="tab-count num">${n} open</span>` : "");
+    const linear = internal && project.linear_project_url ? `<a href="${esc(project.linear_project_url)}" target="_blank" rel="noopener">Linear</a>` : "";
 
-    app.innerHTML = `
-      <header class="masthead"><div class="masthead-inner">
-        <div class="lockup"><span class="lockup-client">${esc(client)} × Unity Advisory</span><h1 class="lockup-name">${esc(data.project.name)}</h1></div>
-        <div class="mast-meta">${badges}${dated}${archive}${onePage}${exporter}</div>
-      </div></header>
-      ${full ? `<nav class="tabbar" aria-label="Steps"><div class="tabbar-inner"><div class="tabs" role="tablist">${pages.map(([id, name, , n]) =>
-        `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" data-tab="${id}">${name}${count(n)}</button>`).join("")}</div>
-        <div class="pager"><button class="pager-button" type="button" data-step="-1">${arrow}<span>Back</span></button><span class="pager-info">${pastId ? `<span class="pager-past">Past · ${shortDate(update.as_of)}</span>` : ""}<span class="pager-place num" aria-live="polite"></span></span><button class="pager-button" type="button" data-step="1"><span>Next</span>${arrow}</button></div></div></nav>` : ""}
-      ${pastId ? `<div class="past-bar"><p>Past update · <strong>${reportDate}</strong></p><button class="button" type="button" data-open-update="${esc(latest.history[0].id)}">Back to the latest</button></div>` : ""}
-      <main>${full ? pages.map(([id, , content], index) => `<section class="tab-panel" id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden>${content}<div class="page-next">${pages[index - 1] ? `<button class="button" type="button" data-step="-1" data-back>${arrow}Back: ${pages[index - 1][1]}</button>` : ""}${pages[index + 1]
-        ? `<button class="button" type="button" data-step="1">Next: ${pages[index + 1][1]}${arrow}</button>` : ""}</div></section>`).join("")
-        + `<section class="tab-panel" id="panel-past" aria-label="Past updates" hidden>${pastPanel()}</section>` : `<section id="panel-brief">${briefPanel()}</section>`}</main>
-      <footer class="footer"><span>${stamp}</span><span>${linearLink}</span></footer>`;
-    // Every printed page says whose it is and which one it is.
-    const foot = JSON.stringify(`${client} × Unity Advisory: ${data.project.name}. ${pastId ? "Past update" : "Update"} for ${reportDate}`);
-    document.getElementById("page-foot").textContent = `@page { @bottom-left { content: ${foot}; } @bottom-right { content: "Page " counter(page) " of " counter(pages); } }`;
-    document.title = `${client}: ${data.project.name} - ${isDraft ? "draft update" : full ? "update" : "brief"}, ${midDate(update.as_of)}`;
+    app.innerHTML = `<header><div class="name"><b>${esc(project.name)}</b><span>${client} × Unity Advisory</span></div>
+        ${full ? `<nav class="pages" aria-label="Pages">${pages.map(([id, name]) => link(id, "", `${name}${id === "decisions" && figures.decisions.open + figures.actions.open ? `<span class="count num">${figures.decisions.open + figures.actions.open} open</span>` : ""}`, `data-page-link="${id}"`)).join("")}</nav>` : ""}
+        <div class="tools">${badges}<span class="date">${reportDate}</span>${linear}${full ? link("past", "", `${line("M2.500 3.500v5h5 M3 8.500a7.400 7.400 0 1 1 .4 4.600 M10 6v4.200l3 1.800")}<span>Past updates</span>`, `data-page-link="past"`) : ""}
+          <button type="button" ${framed ? `popovertarget="no-print"` : "data-print"} title="Save the Milestones page as a PDF">${line("M10 2.500v10 M6 8.600l4 4 4-4 M3 13v4h14v-4")}<span>PDF</span></button></div></header>
+      ${framed ? `<p class="card no-print" id="no-print" popover>A PDF can't be saved from this window. Open the page full screen and choose PDF there, or ask the team for it.</p>` : ""}
+      ${pastId ? `<div class="past-bar"><span>You are looking at a past update</span><a class="button" href="#milestones">Back to the latest</a></div>` : ""}
+      <main>${[...pages, ...extra].map(([id, name, content]) => `<section class="page" id="${id}-page" aria-label="${name}" hidden>${content}</section>`).join("")}</main>
+      <dialog class="detail" aria-labelledby="detail-title"></dialog>`;
+    // The printed page says whose it is.
+    const foot = JSON.stringify(`${project.client} × Unity Advisory: ${project.name}. Update for ${reportDate}`);
+    document.getElementById("page-foot").textContent = `@page { @bottom-left { content: ${foot}; } }`;
+    document.title = `${project.client}: ${project.name}, ${midDate(update.as_of)}`;
 
-    // --- Behaviour ---------------------------------------------------------------------------
+    // --- Behaviour: the address says where the reader is, so every link, Back and a new tab all work ----
 
-    function toggle(control, on) {
-      control.setAttribute("aria-expanded", String(on));
-      document.getElementById(control.getAttribute("aria-controls")).dataset.open = String(on);
+    const $ = (selector) => app.querySelector(selector);
+    const all = (selector) => [...app.querySelectorAll(selector)];
+    const isOpen = (button) => button.getAttribute("aria-expanded") === "true";
+    const set = (button, on) => button.setAttribute("aria-expanded", String(on));
+    const everyOpen = (buttons) => buttons.length > 0 && buttons.every(isOpen);
+
+    // The one window: what is due from the client on a date chosen on the Gantt.
+    const detailBox = $(".detail");
+    let closesTo = null;
+    function showDetail(detail) {
+      closesTo = detail ? address("gantt") : null;
+      if (!detail) { detailBox.close(); return; }
+      detailBox.innerHTML = `<div class="detail-head"><h2 id="detail-title" tabindex="-1">${detail.title}</h2><button type="button" class="close" data-close>${cross}${unseen("Close")}</button><p class="quiet">${detail.meta}</p></div>${detail.body}`;
+      if (!detailBox.open) detailBox.showModal();
+      detailBox.querySelector("h2").focus();
+    }
+    // Closed by its button, by Escape or by a click outside it: a step back when it was opened here, so Back never reopens it.
+    let openedHere = false;
+    listen(detailBox, "close", () => {
+      if (!closesTo) return;
+      if (openedHere) history.back();
+      // A frame filled from text has no address to replace, so it takes a new one.
+      else if (location.protocol === "about:") location.hash = closesTo;
+      else history.replaceState(null, "", closesTo);
+    });
+    listen(detailBox, "click", (event) => { if (event.target === detailBox || event.target.closest("[data-close]")) detailBox.close(); });
+
+    // --- Milestones: opening boxes, pointing one out, and the right-hand bar's filter ---
+
+    // With only the client's steps on show, a milestone that has none is hidden, and no button may act on it.
+    let onlyClient = false;
+    const onShow = (button) => !onlyClient || button.closest(".box").querySelector(".ask");
+    const boxButtons = () => all("[data-box]").filter(onShow);
+    function showOnlyClient(on) {
+      openBoxes(boxButtons(), false);
+      onlyClient = on;
+      if (on) openBoxes(boxButtons(), true);
+      $("#milestones-page").toggleAttribute("data-client-only", on);
+      const button = $("[data-only-client]");
+      if (button) button.textContent = on ? "Show every step" : `Only ${project.client}${project.client.endsWith("s") ? "'" : "'s"} steps`;
+    }
+    function openBoxes(buttons, on) {
+      const boardBox = $(".board");
+      // Each box keeps its closed height while another is open, so its neighbours stay as they were.
+      if (on && !boxButtons().some(isOpen)) all(".box").forEach((item) => item.style.setProperty("--closed", `${item.offsetHeight}px`));
+      buttons.forEach((button) => {
+        set(button, on);
+        button.closest(".box").querySelector(".box-body").hidden = !on;
+      });
+      boardBox.closest(".page").toggleAttribute("data-open", boxButtons().some(isOpen));
+      all(".phase").forEach((phase) => {
+        const whole = everyOpen([...phase.querySelectorAll("[data-box]")].filter(onShow));
+        set(phase.querySelector("[data-open-phase]"), whole);
+        const words = phase.querySelector(".phase-summary");
+        if (words) words.hidden = !whole;
+      });
+      $("[data-open-boxes]").textContent = everyOpen(boxButtons()) ? "Close all" : "Expand all";
+    }
+    // A link to a milestone leaves its box closed and draws a line round it, until the reader does something else.
+    function pointOut(items) {
+      all("[data-found]").forEach((item) => item.removeAttribute("data-found"));
+      items.forEach((item) => item.setAttribute("data-found", ""));
+      // An open box can be taller than the window, and then its name must be what shows.
+      if (items.length) items[0].scrollIntoView({ block: items.length > 1 ? "nearest" : items[0].offsetHeight > window.innerHeight * .7 ? "start" : "center" });
+    }
+    function showSide() {
+      all("[data-show]").forEach((input) => { input.checked = showing[input.dataset.show]; });
+      all(".side [data-kind]").forEach((item) => { item.hidden = !showing[item.dataset.kind]; });
+      // The button says how many kinds are turned off, so a blocker is never out of sight without a word.
+      const off = Object.values(showing).filter((on) => !on).length;
+      $("[data-filter-words]").textContent = off ? `${off} hidden` : "Filter";
+      // With all three turned off the milestones take the full width, and one button brings them back.
+      const none = off === KINDS.length;
+      $(".side").hidden = none;
+      $("[data-show-side]").hidden = !none;
     }
 
-    // A bar too short for its dates shows them beside it, on whichever side has room.
-    function fitBars() {
-      app.querySelectorAll(".bar").forEach((bar) => {
-        const text = bar.querySelector(".bar-text");
-        delete bar.dataset.fit;
-        if (!bar.clientWidth || (bar.dataset.kind !== "leave" && text.scrollWidth <= bar.clientWidth)) return;
-        if (bar.dataset.kind === "leave" && text.scrollWidth > Math.max(bar.offsetLeft, bar.parentElement.clientWidth - bar.offsetLeft - bar.offsetWidth)) {
-          bar.dataset.fit = "above";
+    // --- Gantt: opening phases and placing the releases' names ---
+
+    const rowButtons = () => all("[data-open-rows]");
+    function openRows(buttons, on) {
+      buttons.forEach((button) => {
+        set(button, on);
+        button.closest(".phase-rows").querySelector(".milestone-rows").hidden = !on;
+      });
+      $("#gantt-page").toggleAttribute("data-open", rowButtons().some(isOpen));
+      $("[data-open-all-rows]").textContent = everyOpen(rowButtons()) ? "Close all" : "Expand all";
+    }
+    // A release's name stands to the right of its icon when it fits there, and otherwise under the bar, right to left.
+    function placeWords() {
+      all("[data-row='phase'] .time").forEach((time) => {
+        const words = [...time.querySelectorAll(".pin-words")];
+        if (!words.length || !time.clientWidth) return;
+        const pin = time.querySelector(".pin").offsetWidth;
+        const [width, gap] = [time.clientWidth, pin * .35];
+        const at = (item) => (Number(item.dataset.at) / 100) * width;
+        time.removeAttribute("data-below");
+        const [last] = words.slice(-1);
+        const bar = time.querySelector(".bar");
+        // A release before its phase ends has the bar on its right, so its name goes below.
+        const clear = bar.offsetLeft + bar.offsetWidth <= at(last) + pin / 2;
+        if (words.length === 1 && clear && at(last) + pin / 2 + gap + last.offsetWidth <= width + pin) {
+          last.style.left = `${((at(last) + pin / 2 + gap) / width) * 100}%`;
           return;
         }
-        const room = bar.parentElement.clientWidth - bar.offsetLeft - bar.offsetWidth;
-        bar.dataset.fit = room > text.scrollWidth + 8 ? "outside" : "outside-left";
-      });
-    }
-
-    // Marker labels sit beside their mark and drop to a new line when they would touch another label or mark.
-    function layoutChart() {
-      const wrap = app.querySelector(".gantt-wrap");
-      if (!wrap || !wrap.clientWidth) return;
-      const paper = document.querySelector(".printing-chart") !== null;
-      const fit = paper ? 300 : wrap.clientWidth - wrap.querySelector(".g-label").offsetWidth - 20;
-      fitBars();
-      app.querySelectorAll("[data-markers] .g-time").forEach((lane) => {
-        // Rows are packed for a lane no wider than paper, and labels hang off their marker's %, so print keeps them in place.
-        const width = lane.clientWidth;
-        const rows = [];
-        const placed = [];
-        lane.querySelectorAll(".marker-label").forEach((label) => {
-          const x = (Number(label.dataset.at) / 100) * width;
-          label.style.maxWidth = `${Math.min(300, Math.max(x, width - x) - 16, fit)}px`;
-          const w = label.offsetWidth;
-          const left = x + 12 + w > width ? x - 12 - w : x + 12;
-          const from = Math.min(left, x - 9);
-          const to = Math.max(left + w, x + 9);
-          let row = rows.findIndex((spans) => spans.every(([a, b]) => to + 10 < a || from > b + 10));
-          if (row === -1) { row = rows.length; rows.push([]); }
-          rows[row].push([from, to]);
-          rows[row].height = Math.max(rows[row].height ?? 0, label.offsetHeight);
-          placed.push([label, row]);
-          label.style.left = left < x ? "auto" : `calc(${label.dataset.at}% + 12px)`;
-          label.style.right = left < x ? `calc(${100 - label.dataset.at}% + 12px)` : "auto";
+        time.setAttribute("data-below", "");
+        let edge = width + pin;
+        [...words].reverse().forEach((item) => {
+          const left = Math.min(at(item) - item.offsetWidth / 2, edge - item.offsetWidth);
+          item.style.left = `${(left / width) * 100}%`;
+          edge = left - gap * 2;
         });
-        // Each line is as tall as its tallest label, since a long name takes two or three.
-        const tops = rows.map((_, row) => 10 + rows.slice(0, row).reduce((sum, above) => sum + above.height + 6, 0));
-        placed.forEach(([label, row]) => { label.style.top = `${tops[row]}px`; label.previousElementSibling.style.top = `${tops[row] + 5}px`; });
-        lane.style.minHeight = `${tops.at(-1) + rows.at(-1).height + 10}px`;
       });
-      // Week dates need about 26px each, so on a long project only every second or third is written.
-      let right = Infinity;
-      [...app.querySelectorAll(".month")].reverse().forEach((label) => {
-        label.hidden = false;
-        label.hidden = label.offsetLeft + label.offsetWidth + 5 > right;
-        if (!label.hidden) right = label.offsetLeft;
-      });
-      const week = app.querySelector(".g-head .g-time").clientWidth / grid.weeks.length;
-      app.querySelectorAll("[data-tick]").forEach((tick, index) => { tick.hidden = index % Math.ceil(26 / week) !== 0; });
-      // A chart that fits needs no sideways scrolling, which lets its week header follow the reader down the page.
-      delete wrap.dataset.fits;
-      wrap.dataset.fits = String(wrap.scrollWidth <= wrap.clientWidth);
     }
 
-    const tabs = [...app.querySelectorAll("[role=tab]")];
-    // The step on screen, or "past" for the archive, which is not one of them.
-    let current = "summary";
-    function show(name, { focus = false, goto = null } = {}) {
-      current = name;
-      const at = tabs.findIndex((tab) => tab.dataset.tab === name);
-      app.querySelectorAll(".tab-panel").forEach((panel) => { panel.hidden = panel.id !== `panel-${name}`; });
-      tabs.forEach((tab, index) => {
-        tab.setAttribute("aria-selected", String(index === at));
-        tab.tabIndex = index === Math.max(at, 0) ? 0 : -1;
-        if (index === at && focus) tab.focus({ preventScroll: true });
-        // On a phone the tabs scroll sideways, so the one just opened is brought into view.
-        if (index === at) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 16;
+    // --- Decisions and actions: opening rows and filtering ---
+
+    function openItems(buttons, on) {
+      buttons.forEach((button) => {
+        set(button, on);
+        button.closest(".item").querySelector(".item-body").hidden = !on;
       });
-      app.querySelector(".pager").hidden = at === -1;
-      app.querySelector(".pager-place").textContent = `${at + 1} of ${tabs.length}`;
-      app.querySelector('.pager [data-step="-1"]').disabled = at === 0;
-      app.querySelector('.pager [data-step="1"]').disabled = at === tabs.length - 1;
-      app.querySelector("[data-archive]").setAttribute("aria-pressed", String(at === -1));
-      if (name === "timeline") {
-        layoutChart();
-        // A chart too wide for the window opens on the present, not on its first week.
-        const wrap = app.querySelector(".gantt-wrap");
-        wrap.scrollLeft = app.querySelector(".today").offsetLeft - app.querySelector(".g-head .g-label").offsetWidth - 80;
-      }
-      // A link from the timeline must never land on a decision hidden by an earlier filter.
-      if (goto?.startsWith("due-")) resetFilters();
-      if (goto?.startsWith("handover-")) {
-        const fold = document.getElementById(goto)?.querySelector("[data-fold]");
-        if (fold) toggle(fold, true);
-      }
-      if (goto?.startsWith("phase-")) {
-        document.getElementById(goto)?.querySelectorAll("[data-stage]").forEach((head) => toggle(head, true));
-        syncSwitch("stages", "[data-stage]");
-      }
-      const target = goto && document.getElementById(goto);
-      if (target) {
-        target.scrollIntoView({ block: "start" });
-        // The keyboard goes where the reader was taken.
-        target.tabIndex = -1;
-        target.focus({ preventScroll: true });
-      } else window.scrollTo({ top: 0, behavior: "instant" });
-      try { window.history.replaceState(null, "", `#${name}`); } catch { /* A page held inside another has no address of its own; its tabs still work. */ }
+      sayOpenItems();
     }
-    function step(by, focus = false) {
-      const to = tabs[tabs.findIndex((tab) => tab.dataset.tab === current) + by];
-      if (to) show(to.dataset.tab, { focus });
+    const itemsOnShow = () => all(".list:not([hidden]) > .group .item:not([hidden]) [data-item]");
+    function sayOpenItems() {
+      $("[data-open-items]").hidden = !itemsOnShow().length;
+      $("[data-open-items]").textContent = everyOpen(itemsOnShow()) ? "Close all" : "Expand all";
+    }
+    // Both choices at once, with a line that says how many are left, so a cut list is never taken for the whole.
+    function filterList(section) {
+      const items = lists.find(([id]) => id === section.dataset.list)[2];
+      const want = [...section.querySelectorAll("[data-filter]")].filter((select) => select.value)
+        .map((select) => [select.dataset.filter, valuesOf(items, select.dataset.filter)[select.value]]);
+      const left = items.filter((item) => want.every(([key, value]) => CHOICES[key](item).includes(value)));
+      items.forEach((item) => { document.getElementById(`item-${item.id}`).hidden = !left.includes(item); });
+      section.querySelector(".filtered").hidden = !want.length;
+      section.querySelector(".filtered span").textContent = want.length ? `Showing ${left.length} of ${items.length}` : "";
+      sayOpenItems();
+    }
+    function clearFilters(section) {
+      section.querySelectorAll("[data-filter]").forEach((select) => { select.value = ""; });
+      filterList(section);
     }
 
-    // The left and right keys go back and on from anywhere on the page, as in any presentation.
-    listen(document, "keydown", (event) => {
-      const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-      if (!by || !full || current === "past" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest?.("select, input, [popover]")) return;
-      event.preventDefault();
-      step(by, event.target.matches?.("[role=tab]"));
-    });
-
-    listen(app, "change", (event) => {
-      if (event.target.matches("[data-filter]")) filterDecisions(Object.fromEntries([...app.querySelectorAll("[data-filter]")].map((s) => [s.dataset.filter, s.value])));
-    });
-
-    // By who decides and by what it holds up, both at once. A group with no match is left out.
-    function resetFilters() {
-      app.querySelectorAll("[data-filter]").forEach((select) => { select.value = ""; });
-      filterDecisions({});
-    }
-
-    function filterDecisions(want) {
-      if (!data.cdrs?.length) return;
-      app.querySelector("[data-reset]").hidden = !(want.decider || want.milestone);
-      app.querySelectorAll("#decision-list .record").forEach((record) => {
-        record.hidden = !((!want.decider || record.dataset.deciders.split("|").includes(want.decider))
-          && (!want.milestone || record.dataset.milestone === want.milestone));
-      });
-      const matching = (root) => root.querySelectorAll(".record:not([hidden])").length;
-      app.querySelectorAll(".due-group").forEach((group) => {
-        group.hidden = !matching(group);
-        group.querySelector("h3 .count").textContent = matching(group);
-      });
-      app.querySelector(".filter-empty").hidden = matching(app.querySelector("#decision-list")) > 0;
-      // A filtered list never hides a match: the settled fold opens, and its label counts only what matches.
-      const settledHead = app.querySelector("[aria-controls=settled-decisions]");
-      if (!settledHead) return;
-      const settled = matching(app.querySelector("#settled-decisions"));
-      settledHead.querySelector("span").textContent = plural(settled, "settled decision", "settled decisions");
-      settledHead.parentElement.hidden = settled === 0;
-      if (settled && (want.decider || want.milestone)) toggle(settledHead, true);
-    }
-
-    // Each button here turns one thing off and back on, and says what pressing it will do next.
-    const SWITCHES = {
-      stages: ["Show stages only", "Show every step", (on) => app.querySelectorAll("[data-stage]").forEach((head) => toggle(head, on))],
-      "chart-groups": ["Show phases only", "Show every stage", (on) => app.querySelectorAll("[data-chart-group]").forEach((head) => toggle(head, on))],
-      "decision-detail": ["Hide details", "Show details", (on) => { app.querySelector("#decision-list").dataset.detail = String(on); }],
+    const render = {
+      milestones(target) {
+        showSide();
+        const found = target === "in-progress" ? all('.box[data-status="in_progress"]') : target ? all(`#box-${CSS.escape(target)}`) : [];
+        // A link never leads to a milestone that is hidden.
+        if (found.some((item) => !onShow(item.querySelector("[data-box]")))) showOnlyClient(false);
+        pointOut(found);
+        // The keyboard goes with the reader to the one box a link led to.
+        if (found.length === 1) found[0].querySelector("button").focus({ preventScroll: true });
+      },
+      gantt(target) {
+        placeWords();
+        pointOut(target?.startsWith("release-") ? all(`#${CSS.escape(target)}`) : []);
+        showDetail(target && dueDetail(target));
+      },
+      decisions(target, returning) {
+        // A link to a whole list shows all of it, whatever was chosen there before.
+        const whole = !returning && lists.some(([id, , items]) => id === target && items.length) && $(`[data-list="${target}"]`);
+        if (whole) clearFilters(whole);
+        const [list] = lists.find(([id, , items, , made]) => id === target || [...items, ...made].some((item) => item.id === target)) ?? lists.find(([, , items]) => items.length) ?? lists[0];
+        all("[data-list]").forEach((section) => { section.hidden = section.dataset.list !== list; });
+        all("[data-list-link]").forEach((a) => (a.dataset.listLink === list ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+        const landing = target ? document.getElementById(`item-${target}`) : null;
+        if (landing) {
+          // A link must never lead to a row that is folded away, or that an earlier choice of person or milestone has hidden.
+          if (landing.hidden) clearFilters(landing.closest(".list"));
+          const made = landing.closest(".made");
+          if (made) made.open = true;
+          openItems([...landing.querySelectorAll("[data-item]")], true);
+          landing.scrollIntoView({ block: "center" });
+          (landing.querySelector("button") ?? landing).focus({ preventScroll: true });
+        }
+        sayOpenItems();
+      },
     };
 
-    function syncSwitch(action, selector) {
-      const button = app.querySelector(`[data-action="${action}"]`);
-      if (!button) return;
-      const all = !app.querySelector(`${selector}[aria-expanded="false"]`);
-      button.setAttribute("aria-pressed", String(all));
-      button.textContent = SWITCHES[action][all ? 0 : 1];
+    function route() {
+      const [week, page, target] = whereTo();
+      if (week !== pastId) { drawWeek(week); return; }
+      const current = [...pages, ...extra].some(([id]) => id === page) ? page : "milestones";
+      const arriving = $(`#${current}-page`).hidden;
+      all(".page").forEach((section) => { section.hidden = section.id !== `${current}-page`; });
+      all("[data-page-link]").forEach((a) => (a.dataset.pageLink === current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+      // Each address remembers how far down it was left, so Back returns the reader to that place.
+      const leftAt = history.state?.leftAt;
+      if (arriving) window.scrollTo(0, 0);
+      showDetail(null);
+      render[current]?.(target, leftAt !== undefined);
+      if (leftAt !== undefined) window.scrollTo(0, leftAt);
     }
 
-    function openOnePage() {
-      const sheet = document.createElement("dialog");
-      sheet.className = "one-page";
-      sheet.setAttribute("aria-label", "One-page version");
-      const frame = document.createElement("iframe");
-      frame.title = "One-page version";
-      const faces = document.querySelector("style").textContent.match(/@font-face \{[^}]*\}/g).join("\n");
-      frame.srcdoc = data.one_page.replace("<style>", () => `<style>${faces}`);
-      sheet.append(frame);
-      document.body.append(sheet);
-      const onMessage = (event) => {
-        if (event.source !== frame.contentWindow || !sheet.open) return;
-        if (event.data === "close-one-page") sheet.close();
-        if (event.data === "show-requests") {
-          sheet.close();
-          resetFilters();
-          show("decisions", { focus: true });
-        }
-      };
-      window.addEventListener("message", onMessage);
-      sheet.addEventListener("close", () => { window.removeEventListener("message", onMessage); sheet.remove(); });
-      sheet.showModal();
-    }
-
+    listen(app, "change", (event) => {
+      if (event.target.matches("[data-filter]")) filterList(event.target.closest(".list"));
+      if (event.target.matches("[data-show]")) {
+        showing[event.target.dataset.show] = event.target.checked;
+        showSide();
+        if ($(".side").hidden) $("[data-show-side]").focus();
+      }
+    });
     listen(app, "click", (event) => {
-      if (event.target.closest("[data-reset]")) {
-        resetFilters();
-        app.querySelector("[data-filter]")?.focus({ preventScroll: true });
-        return;
-      }
-      const row = event.target.closest(".update-row");
-      if (row && !event.target.closest("button") && window.getSelection().isCollapsed) {
-        row.querySelector(".button")?.click();
-        return;
-      }
-      const tab = event.target.closest("[data-tab]");
-      if (tab) {
+      const hit = (selector) => event.target.closest(selector);
+      const a = hit('a[href^="#"]');
+      if (a) {
+        // In a frame filled from text a link loads the page around it, in a new tab too, so there every click sets the address itself.
+        if ((event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) && location.protocol !== "about:") return;
         event.preventDefault();
-        if (tab.classList.contains("list-more") && tab.dataset.tab === "decisions") resetFilters();
-        show(tab.dataset.tab, { focus: !tab.dataset.goto, goto: tab.dataset.goto });
+        openedHere = a.matches(".due");
+        // The same link again points the same thing out again.
+        if (location.hash === a.getAttribute("href")) { history.replaceState(null, ""); route(); return; }
+        history.replaceState({ leftAt: window.scrollY }, "");
+        location.hash = a.getAttribute("href");
         return;
       }
-      const stepper = event.target.closest("[data-step]");
-      if (stepper) { step(Number(stepper.dataset.step)); return; }
-      if (event.target.closest("[data-archive]")) { show(current === "past" ? "summary" : "past"); return; }
-      if (event.target.closest("[data-one-page]")) { openOnePage(); return; }
-      const past = event.target.closest("[data-open-update]");
-      if (past) {
-        open(past.dataset.openUpdate, "summary");
-        app.querySelector("[role=tab][aria-selected=true]").focus({ preventScroll: true });
-        return;
+      pointOut([]);
+      if (hit("[data-print]")) window.print();
+      if (hit("[data-box]")) {
+        // A box opens with the others beside it, so a row is always read together.
+        const row = [...hit(".boxes").children].filter((item) => item.offsetTop === hit(".box").offsetTop);
+        openBoxes(row.map((item) => item.querySelector("[data-box]")), !isOpen(hit("[data-box]")));
+        // A box low on the screen would open out of sight.
+        if (isOpen(hit("[data-box]"))) hit(".box").scrollIntoView({ block: "nearest" });
       }
-      const printing = event.target.closest("[data-print]");
-      if (printing) {
-        app.querySelector("#export-menu")?.hidePopover();
-        document.documentElement.dataset.printing = printing.dataset.print;
-        window.print();
-        return;
+      // The browser opens a folded part once this click is over, so it is brought into view after that.
+      if (hit("summary")) requestAnimationFrame(() => hit("summary").parentElement.scrollIntoView({ block: "nearest" }));
+      if (hit("[data-open-phase]")) openBoxes([...hit(".phase").querySelectorAll("[data-box]")].filter(onShow), !isOpen(hit("[data-open-phase]")));
+      if (hit("[data-only-client]")) showOnlyClient(!onlyClient);
+      if (hit("[data-open-boxes]")) openBoxes(boxButtons(), !everyOpen(boxButtons()));
+      if (hit("[data-filter-side]")) {
+        set(hit("[data-filter-side]"), !isOpen(hit("[data-filter-side]")));
+        $(".side-filter").hidden = !isOpen(hit("[data-filter-side]"));
       }
-      // A phase's whole band on the chart folds it, not only its name.
-      const target = event.target.closest("[data-fold], [data-action]") ?? event.target.closest(".g-group, .stage")?.querySelector("[data-fold]");
-      if (!target || event.target.closest("a.issue-link") || (!event.target.closest("button") && !window.getSelection().isCollapsed)) return;
-      if (!target.dataset.action) {
-        toggle(target, target.getAttribute("aria-expanded") !== "true");
-        if (target.matches("[data-stage]")) syncSwitch("stages", "[data-stage]");
-        if (target.matches("[data-chart-group]")) syncSwitch("chart-groups", "[data-chart-group]");
-        return;
+      if (hit("[data-show-side]")) {
+        Object.keys(showing).forEach((kind) => { showing[kind] = true; });
+        showSide();
+        $("[data-filter-side]").focus();
       }
-      const [shown, hidden, apply] = SWITCHES[target.dataset.action];
-      const on = target.getAttribute("aria-pressed") !== "true";
-      target.setAttribute("aria-pressed", String(on));
-      target.textContent = on ? shown : hidden;
-      apply(on);
+      if (hit("[data-row='phase']")) {
+        const button = hit("[data-row='phase']").querySelector("[data-open-rows]");
+        openRows([button], !isOpen(button));
+      }
+      if (hit("[data-open-all-rows]")) openRows(rowButtons(), !everyOpen(rowButtons()));
+      if (hit("[data-open-items]")) openItems(itemsOnShow(), !everyOpen(itemsOnShow()));
+      if (hit("[data-clear]")) {
+        clearFilters(hit(".list"));
+        hit(".list").querySelector("[data-filter]").focus();
+      }
+      // The whole row opens, not only its title; dragging across its words to copy them does not.
+      const row = hit(".item-row")?.querySelector("[data-item]");
+      if (row && window.getSelection().isCollapsed) {
+        openItems([row], !isOpen(row));
+        // The address names the row just opened, so a copied link or a reload opens the same one. A frame filled from text has no address to copy.
+        if (location.protocol !== "about:") history.replaceState(null, "", address("decisions", isOpen(row) ? row.dataset.item : row.closest("[data-list]").dataset.list));
+      }
     });
-
-    // The export menu opens under its button, wherever the header has put it.
-    const menu = app.querySelector("#export-menu");
-    if (menu) {
-      listen(menu, "toggle", (event) => {
-        if (event.newState !== "open") return;
-        const button = app.querySelector("[popovertarget]").getBoundingClientRect();
-        menu.style.top = `${button.bottom + 8}px`;
-        menu.style.left = `${Math.max(16, button.right - menu.offsetWidth)}px`;
-      });
-    }
-
-    // Paper shows everything, whatever is filtered or folded on screen. The chart can only be laid out while
-    // it is on screen, so its tab is brought in first and put back after.
-    let closedHistory = [];
-    listen(window, "beforeprint", () => {
-      closedHistory = [...app.querySelectorAll("details:not([open])")];
-      closedHistory.forEach((detail) => { detail.open = true; });
-      filterDecisions({});
-      fitSummary();
-      const timeline = app.querySelector("#panel-timeline");
-      // Use the printable chart width for measuring dates, even when exporting from a phone.
-      if (!timeline) return;
-      timeline.hidden = false;
-      timeline.classList.add("printing-chart");
-      layoutChart();
+    listen(document, "keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      // In a filter the arrow keys choose a value.
+      if (detailBox.open || event.target.matches("select, input")) return;
+      // The left and right keys go from page to page, as in any presentation.
+      const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      const at = pages.findIndex(([id]) => !$(`#${id}-page`).hidden);
+      if (by && at >= 0 && pages[at + by]) location.hash = address(pages[at + by][0]);
     });
-    listen(window, "afterprint", () => {
-      closedHistory.forEach((detail) => { detail.open = false; });
-      delete document.documentElement.dataset.printing;
-      app.querySelector("#panel-summary")?.style.removeProperty("zoom");
-      app.querySelector("[data-filter]")?.dispatchEvent(new Event("change", { bubbles: true }));
-      app.querySelector("#panel-timeline")?.classList.remove("printing-chart");
-      tabs.forEach((tab) => { document.getElementById(tab.getAttribute("aria-controls")).hidden = tab.dataset.tab !== current; });
-      layoutChart();
-    });
+    listen(window, "hashchange", route);
+    // The height a closed box keeps belongs to the window it was measured in.
+    listen(window, "resize", () => all(".box").forEach((item) => item.style.removeProperty("--closed")));
+    showOnlyClient(false);
     if (full) {
-      const nav = app.querySelector(".tabbar");
-      const height = new ResizeObserver(() => document.documentElement.style.setProperty("--nav-height", `${nav.offsetHeight}px`));
-      height.observe(nav);
-      drawn.signal.addEventListener("abort", () => height.disconnect());
+      openRows([], false);
+      listen(window, "resize", placeWords);
+      // Names are measured in the brand font, so they are placed again once it has loaded.
+      document.fonts.ready.then(placeWords);
     }
-    let resizeTimer;
-    listen(window, "resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layoutChart, 120); });
-    // Labels are measured in the brand font, so they are placed again once it has loaded.
-    document.fonts.ready.then(() => { if (current === "timeline") layoutChart(); });
-
-    if (full) show(openingTab === "past" || tabs.some((tab) => tab.dataset.tab === openingTab) ? openingTab : "summary");
+    // Paper shows each blocker and risk in full; the style sheet closes every box.
+    let folded = [];
+    listen(window, "beforeprint", () => {
+      folded = all(".side details:not(.answered):not([open])");
+      folded.forEach((item) => { item.open = true; });
+      // A bar longer than the space beside the milestones prints on a second sheet, so it is measured laid out as on paper.
+      const board = $("#milestones-page");
+      board.setAttribute("data-measure", "");
+      const letter = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      $(".side").toggleAttribute("data-long", $(".side").offsetHeight / letter > PAPER_SPACE);
+      board.removeAttribute("data-measure");
+    });
+    listen(window, "afterprint", () => folded.forEach((item) => { item.open = false; }));
+    route();
   }
 
-  // A link can end in a step's name, such as #decisions, or in #past; anything else opens on the summary.
-  draw(latest, null, location.hash.slice(1));
+  // The page puts the reader back itself, since the browser would do it before the right page is showing.
+  history.scrollRestoration = "manual";
+  drawWeek(whereTo()[0]);
 })();

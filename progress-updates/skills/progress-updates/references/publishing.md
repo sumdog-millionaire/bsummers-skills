@@ -9,13 +9,17 @@ service as a deliverable.
 
 ## One link for the whole project
 
-Each week is a new version of the same Folio page and the same Unity OS deliverable, never a new page.
-The client's link opens on where things stand now, and the page itself holds every week before:
-**Past updates** in its header opens any of them as it was given. So upload with the
-`page_id` in `project.json`, and never send a link made for one week.
+Each week is a new version of the same Folio page and the same Unity OS deliverable, never a new page. The client keeps
+one link, and the page behind it holds every week before: **Past updates** in its header opens any of them as it was
+given. So upload with the `page_id` in `project.json`, and never send a link made for one week.
 
-The brief has a link of its own. Its HTML includes step names and up to four requests. For someone
-who should see the overview without any step details, send the brief PDF with the steps closed.
+**Say in your report which version the client can see now.** In Unity OS an upload alone changes nothing for them: they
+see the new week only after the user moves the deliverable to the new version and shares it again, as below. Where the
+client reads through a live Folio link, nobody has tested whether an upload shows at once, so treat the upload itself as
+sharing and get that approval first.
+
+The one-page file (`-brief`) has a link of its own. For someone who should see only the overview, send the PDF, whose
+boxes are closed.
 
 ## Upload a page
 
@@ -30,8 +34,8 @@ the file from disk:
 3. A new page is a private draft. Record its ID in `project.json` under `folio`. Unity OS attaches a
    private draft, so a page bound for Unity OS never needs `go_live`.
 
-The internal page is for the team only. Ask in the grilling who in the team should see it. On the
-user's go, `share_page` with `mode: email_link` and those people's email addresses (or the firm's
+The internal page is for the team only. On the user's go, `share_page` with `mode: email_link` and the
+email addresses of the people the user named in the grilling (or the firm's
 domain), which lets them view it after signing in. `mode: colleagues` makes people editors and
 notifies them, so use it only for someone who will edit the page. Tell the user exactly who can open
 it.
@@ -46,7 +50,7 @@ and progress from this week's ticks. Read its tool list each time rather than as
 and never report a change as made unless the MCP confirms Unity OS accepted it. Any step it cannot do
 falls to the portal, below.
 
-**Through the Unity OS portal (until then).** When a Folio call returns `sendToUnityOsUrl`, give the
+**Through the Unity OS portal, when it is not.** When a Folio call returns `sendToUnityOsUrl`, give the
 user that link. In Unity OS they choose the project's service and press **Add here**, then **Attach
 Folio page**: it becomes a draft only the team can see. When they say yes, they choose **Share with
 client** from the deliverable's **More** menu.
@@ -56,11 +60,9 @@ and any lead contact, who sees every service. So the first time, check that list
 and only then invite the client's project lead. In their portal the page has a **Full screen** button.
 **Unpublish** takes a shared page back.
 
-**The PDF.** The page's **Export as PDF** button saves the summary or the whole update.
-Unity OS and Folio show the page in a frame that is not allowed to print, so there the button says to
-open the page full screen first. The PDF holds everything, whatever is filtered or folded on screen;
-each past week has a PDF of its own. `build --pdf` makes two files to attach to an email or a deliverable: the
-whole update, and the one-page version. The summary on its own comes only from the button.
+**The PDF** shows every blocker, risk and question, whatever is on screen. Unity OS and Folio show the page in a frame that is not allowed to print, so the **PDF**
+button there says to open the page full screen first. `build --pdf` makes the file to attach to an email or a
+deliverable.
 
 Each later week's upload is a new version of the same Folio page, but the deliverable stays on the
 version it had until someone moves it. In the service's **Deliverables** the user opens the page by

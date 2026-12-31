@@ -9,7 +9,7 @@ source only means the person running it is asked less and reminded of more.
 | --- | --- | --- |
 | Linear | The ticks, worked out from issue states | Every status is asked in the grilling and kept as an override. Another tracker (Jira, Azure DevOps, Planner, a spreadsheet) is read as evidence for those answers |
 | The project's repository | What was merged, deployed or is being tested | Skipped |
-| The decision, key date and design registers | Client decisions, what the client will be shown and when, what is built | `--no-cdr`, `--no-key-dates`, `--no-ddr`; the page leaves those parts out |
+| The decision, key date and design registers | Client decisions, what the client will be shown and when, what is built | `--no-cdr`, `--no-key-dates`, `--no-ddr`; the page then says no decisions are open, so tell the user |
 | Meetings | Decisions, actions, dates that moved, blockers | Ask what was agreed since the last update |
 | Email and chat with the client | The same, when it was settled in writing | Ask |
 | Documents: the steering deck, the engagement letter, a plan | The agreed plan at Setup, and changes to it | Ask |
@@ -20,8 +20,9 @@ name each one not read and why, so the user can supply it or accept the gap. Lin
 Everything else only produces candidate items for the grilling; nothing from it reaches the page until
 the user confirms it.
 
-"Since the last update" means since `generated_at` in the latest file in `updates/published/`: when its
-sources were last read, so nothing falls between two updates.
+"Since the last update" means since the day before `as_of` or `generated_at` in the latest file in `updates/published/`,
+whichever is earlier. The overlap is deliberate: a few things read twice cost less than one missed. For a first update, read
+from the project's start date.
 
 ## Linear
 
@@ -31,17 +32,18 @@ Through the Linear MCP, whose tool names change, so read its list and use what d
 - Every issue in the project, archived ones included, with each state's **type**, to the last page.
   Finished issues get archived, and the plan still points at them. A default listing may leave out
   archived issues and give only the state's display name, which `tick` must not be given.
-  Read large results from the saved file with a short script; never guess at what was not read.
+  Ask only for the identifier, title, state type, milestone, labels and due date: a full listing is
+  mostly internal IDs. Read large results from the saved file with a short script; never guess at what was not read.
 - One by one, with relations: any issue labelled as a dependency or decision, and any issue the plan
-  names that the listing did not return. One Linear cannot find, or shows as trashed, has been deleted:
-  give it to `tick` as `deleted`, and `tick` names it for the grilling.
+  names that the listing did not return.
 - Every open issue labelled as a decision, a dependency or waiting on a person is a candidate for the
-  grilling: a client decision the register lacks (for the user to record with `design-decision`), a
-  blocker or a question for the client. Propose each one.
+  grilling: a client decision the register lacks, a blocker or a question for the client. Propose each one.
+- An absence an issue mentions is a candidate for leave, above all when a client decision falls due during it
+  or just after.
 
-The state type (`completed`, `started`, `unstarted`, `backlog`, `triage`, `canceled`, `duplicate`,
-or `deleted` for an issue Linear no longer has) is what `tick` takes, not the state's display name.
-Open issues the plan does not name are proposed in the grilling: they belong to an existing sub-task,
+The state type (`completed`, `started`, `unstarted`, `backlog`, `triage`, `canceled` or `duplicate`)
+is what `tick` takes, not the state's display name.
+Open issues the plan does not name are proposed in the grilling: they belong to an existing step,
 a new one, or nowhere on the page. Propose only those created or changed since the last update,
 grouped by subject, one line a group; the first update proposes them all, grouped the same way.
 
@@ -56,14 +58,14 @@ only on one, a design review for example, is something to ask about in the grill
 
 ```
 git -C <repo> fetch --quiet origin
-git -C <repo> log origin/<default branch> --first-parent --since=<last generated_at> --format="%ad %s" --date=short
+git -C <repo> log origin/<default branch> --first-parent --since=<since the last update> --format="%ad %s" --date=short
 git -C <repo> log origin/<default branch>..origin/<test branch> --first-parent --format="%ad %s" --date=short
 ```
 
 The second lists what is built and being tested but not live. Say it in those words, and never as
 finished.
 
-Look for finished work a sub-task describes, releases and deployments, and anything that suggests a
+Look for finished work a step describes, releases and deployments, and anything that suggests a
 Linear state is stale. A merge is evidence for the grilling, not a tick.
 
 ## Meetings
@@ -82,7 +84,7 @@ decisions:
 
 Look for decisions the client made or deferred, actions either side took on, dates that moved, and
 anything blocking. Give the meeting and date with a short paraphrase so the user can check it.
-Keep private remarks and guest details out of the questions and the page.
+Keep private remarks and customers' details out of the questions and the page.
 
 If meetings are not transcribed, or a transcript cannot be read, ask for any notes, and otherwise what
 was agreed since the last update. Never treat a meeting without a transcript as one where nothing was decided.
@@ -97,7 +99,7 @@ each find with who said it and when. A decision made by email is recorded with t
 
 **Nothing is copied from a message onto the page.** The team's own chats are only a reason to ask a question. Write what the
 user confirms in plain words of your own, leaving out who said it, opinions about people, fees, staffing, health and
-any guest's details.
+any customer's details.
 
 ## Anything else
 

@@ -1,10 +1,13 @@
 """Shape a progress folder into the data one page renders.
 
-The internal page shows the draft if there is one and keeps Linear links, override reasons and the
-CDRs' tracker issues and DDR ids. The client page shows the latest published update only, and those
-fields are never added to it, so they cannot leak through the page's embedded data. Either page
-also holds every earlier published update as it stood, so one link shows this week and any week
-before it. The brief is cut from the client page's data and holds only what it shows.
+The internal page shows the draft if there is one and keeps Linear links, override reasons, the names
+of our own people and the CDRs' tracker issues and DDR ids. The client page shows the latest published
+update only, and those fields are never added to it, so they cannot leak through the page's embedded
+data. Either page also holds every earlier published update as it stood, so one link shows this week
+and any week before it. The one-page version is the client page's Milestones page and nothing else.
+
+The page's words differ from the plan's keys: a plan's task is a "milestone" to the reader, and a plan's
+milestone is a "release".
 """
 
 from __future__ import annotations
@@ -14,15 +17,13 @@ from datetime import date, timedelta
 from typing import Any, Literal
 
 from .folder import ProgressFolder
-from .history import Snapshot, drift, moved
+from .history import Snapshot, moved
 from .model import DataError, cdr_chains, cdr_ddrs
 
 Audience = Literal["internal", "client"]
 _DUE_SOON_DAYS = 14
-# How many dates and asks the summary lists; the rest are counted, and shown in full on their own tabs.
-_SUMMARY_ITEMS = 6
-_BRIEF_ITEMS = 4
-_CHANGED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added")
+_CHANGED_KEYS = ("completed", "started", "blocked", "unblocked", "added")
+_BRIEF_KEYS = ("preview", "audience", "project", "update", "figures", "groups", "blockers", "risks", "questions", "answered")
 
 
 def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
@@ -46,34 +47,8 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
 
 
 def brief_view(view: dict[str, Any]) -> dict[str, Any]:
-    """Only visible fields: each stage with its steps' names and states, and nothing else about them."""
-    phases = []
-    for group in view["groups"]:
-        stages = []
-        for task in group["tasks"]:
-            steps = task["subtasks"]
-            stages.append({
-                "name": task["name"], "status": task["status"],
-                "steps": [{"name": step["name"], "status": step["status"]} for step in steps],
-            })
-        phases.append({"name": group["name"], "stages": stages})
-
-    asks = []
-    for item in view["asks"][:_BRIEF_ITEMS]:
-        request = {key: item[key] for key in ("kind", "name", "date", "when")}
-        # The heading already names the client. Keep individual owners and teams.
-        if item["who"] and item["who"] != view["project"]["client"]:
-            request["who"] = item["who"]
-        asks.append(request)
-
-    return {
-        "page": "brief", "preview": view["preview"],
-        "project": {key: view["project"][key] for key in ("name", "client")},
-        "update": {key: view["update"][key] for key in ("headline", "as_of", "week", "weeks")},
-        "phases": phases,
-        "asks": asks,
-        "ask_count": len(view["asks"]),
-    }
+    """The Milestones page's own data: no past weeks, no Gantt and no list of decisions."""
+    return {"page": "brief"} | {key: view[key] for key in _BRIEF_KEYS}
 
 
 def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Snapshot]],
@@ -81,8 +56,7 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     """One update's page data: the last of `snapshots`, with the updates before it as its history."""
     _, current, now = snapshots[-1]
     previous, previous_as_of = _previous(snapshots[:-1], current)
-    since = moved(previous, now) if previous else {}
-    changed = _changed(since)
+    changed = _changed(moved(previous, now)) if previous else {}
 
     # A published update keeps the name and dates it was published with; only the addresses are today's.
     if current["state"] == "published":
@@ -91,8 +65,9 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     start, end = date.fromisoformat(project["start"]), date.fromisoformat(project["end"])
     # Left out by a project that is not tracked in Linear, whose plan then names no issues to link.
     workspace = project.get("linear_workspace_url", "").rstrip("/")
-    blockers = current["blockers"]
-    tasks_by_id = {t["id"]: t for g in now.plan["groups"] for t in g["tasks"]}
+    task_names = {t["id"]: t["name"] for g in now.plan["groups"] for t in g["tasks"]}
+    # A decision names the milestone it holds up in words, so it is matched to the plan by that name.
+    task_ids_by_name = {name: task_id for task_id, name in task_names.items()}
 
     def source(item_id: str) -> dict[str, Any] | None:
         if not internal:
@@ -106,87 +81,45 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
                                for i in resolved["issues"]]}
         return None
 
-    def blocker_view(blocker: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "id": blocker["id"], "summary": blocker["summary"], "side": blocker["side"],
-            "owner": blocker.get("owner"), "since": blocker.get("since"),
-            "waiting_days": (as_of - date.fromisoformat(blocker["since"])).days if "since" in blocker else None,
-            "holds_up": [tasks_by_id[t]["name"] for t in blocker.get("holds_up", [])],
-            "why_it_matters": blocker.get("why_it_matters"),
-            "deliverable": blocker.get("deliverable"),
-        }
-
-    waiting_on_client: dict[str, list[str]] = {}
-    for blocker in blockers:
-        if blocker["side"] == "client":
-            for task_id in blocker.get("holds_up", []):
-                waiting_on_client.setdefault(task_id, []).append(blocker["summary"])
-
-    groups = []
-    for group in now.plan["groups"]:
-        tasks = []
-        for task in group["tasks"]:
-            status = now.statuses[task["id"]]["status"]
-            changes = task.get("changes", [])
-            tasks.append({
-                "id": task["id"], "name": task["name"], "summary": task.get("summary"),
-                "start": task["start"], "end": task["end"],
-                "status": status,
-                "late": status != "completed" and date.fromisoformat(task["end"]) < as_of,
-                "waiting_on_client": waiting_on_client.get(task["id"], []),
-                "baseline": ({"start": changes[0]["start_was"], "end": changes[0]["end_was"]}
-                             if changes else None),
-                "changed": changed.get(task["id"]),
-                "source": source(task["id"]),
-                "subtasks": [{
-                    "id": s["id"], "name": s["name"], "status": now.statuses[s["id"]]["status"],
-                    "changed": changed.get(s["id"]), "source": source(s["id"]),
-                } for s in task["subtasks"]],
-            })
-        groups.append({"id": group["id"], "name": group["name"], "summary": group.get("summary"), "tasks": tasks})
+    def about(item: dict[str, Any]) -> dict[str, str | None]:
+        """The milestone a risk or a question belongs to."""
+        return {"task_id": item.get("task"), "task": task_names[item["task"]] if "task" in item else None}
 
     deliverables = []
     # Undated deliverables ("no date agreed") come after every dated one.
     for item in sorted(now.plan["deliverables"], key=lambda d: (d["due"] is None, d["due"] or "")):
         status = now.statuses[item["id"]]["status"]
         deliverables.append({
-            "id": item["id"], "name": item["name"], "from": item["from"], "owner": item.get("owner"),
+            "id": item["id"], "name": item["name"], "from": item["from"],
+            "owner": item.get("owner") if internal or item["from"] == "client" else None,
             "due": item["due"], "when": item.get("when"), "status": status,
-            "overdue": (status != "completed" and item["due"] is not None
+            # Only what the client owes is marked past its date; our own dates are shown and never labelled.
+            "overdue": (item["from"] == "client" and status != "completed" and item["due"] is not None
                         and date.fromisoformat(item["due"]) < as_of),
-            "task": tasks_by_id[item["task"]]["name"] if "task" in item else None, "task_id": item.get("task"),
+            "task_id": item.get("task"), "task": task_names[item["task"]] if "task" in item else None,
             "changed": changed.get(item["id"]), "source": source(item["id"]),
         })
-
-    milestones: list[dict[str, Any]] = [{
-        "id": m["id"], "name": m["name"], "detail": m.get("detail"), "date": m["date"],
-        "when": m.get("when"), "status": now.statuses[m["id"]]["status"],
-        "overdue": now.statuses[m["id"]]["status"] != "completed" and date.fromisoformat(m["date"]) < as_of,
-    } for m in sorted(now.plan["milestones"], key=lambda m: m["date"])]
+    actions = [d for d in deliverables if d["from"] == "client"]
 
     records = current["records"]
-    due_soon_until = (as_of + timedelta(days=_DUE_SOON_DAYS)).isoformat()
 
     def cdr_view(row: dict[str, str]) -> dict[str, Any]:
         deciders, decided_by = json.loads(row["deciders"]), json.loads(row["decided_by"])
         agreed = {_name(person["name"]) for person in deciders}
-        is_open, decide_by = row["status"] == "open", row["decide_by"] or None
+        decide_by = row["decide_by"] or None
         found = {
             "id": row["id"], "status": row["status"], "raised": row["raised"], "subject": row["subject"],
-            "question": row["question"], "options": row["options"] or None,
+            "question": row["question"], "options": _lines(row["options"]),
             "recommendation": row["recommendation"] or None, "deciders": deciders, "decide_by": decide_by,
             "decision": row["decision"] or None, "rationale": row["rationale"] or None,
             "decided": row["decided"] or None, "decided_by": decided_by, "evidence": row["evidence"] or None,
-            "milestone": row["milestone"] or None,
-            "built": _built(row, records["ddr_built"]),
+            "milestone": row["milestone"] or None, "task_id": task_ids_by_name.get(row["milestone"]),
             "outside_deciders": [p["name"] for p in decided_by if _name(p["name"]) not in agreed],
-            "overdue": is_open and decide_by is not None and decide_by < as_of.isoformat(),
-            "due_soon": is_open and decide_by is not None and as_of.isoformat() <= decide_by <= due_soon_until,
+            "overdue": row["status"] == "open" and decide_by is not None and decide_by < as_of.isoformat(),
         }
-        if not internal and found["built"] == "untracked":
-            found["built"] = None  # the client page says nothing about it, so neither does its data
         if internal:
-            found |= {"tracker_issue": row["tracker_issue"] or None, "ddrs": cdr_ddrs(row)}
+            found |= {"built": _built(row, records["ddr_built"]), "tracker_issue": row["tracker_issue"] or None,
+                      "ddrs": cdr_ddrs(row)}
         return found
 
     # A question replaced before any update showed it was never put to the client, so only the team sees it.
@@ -199,71 +132,60 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     # Open decisions by the date they are due, undated last; then decided ones, latest first.
     cdrs = sorted((ch for ch in chains if ch["current"]["status"] == "open"),
                   key=lambda ch: (ch["current"]["decide_by"] is None, ch["current"]["decide_by"] or ""))
+    open_decisions = [chain["current"] for chain in cdrs]
     cdrs += sorted((ch for ch in chains if ch["current"]["status"] == "decided"),
                    key=lambda ch: ch["current"]["decided"], reverse=True)
-    heads = [ch["current"] for ch in cdrs]
-    # Only count versions this reader can see. The team sees the entire register.
-    prior_versions = [row for chain in cdrs for row in chain["history"]]
-    cdr_summary = {
-        "open": sum(row["status"] == "open" for row in heads),
-        "due_soon": sum(row["due_soon"] for row in heads),
-        "decided": sum(row["status"] == "decided" for row in heads),
-        "revisions": len(prior_versions),
-        "reversals": sum(bool(row["decision"]) for row in prior_versions),
-        "outside": sum(row["status"] == "decided" and bool(row["outside_deciders"]) for row in heads),
-    }
+    decisions = [chain["current"] for chain in cdrs]
 
-    key_dates: list[dict[str, Any]] = [{
-        "id": row["id"], "deliverable": row["deliverable"], "planned_on": row["planned_on"],
-        "deliver_on": row["deliver_on"], "review_by": row["review_by"] or None,
-        "reviewers": json.loads(row["reviewers"]), "status": row["status"],
-        "slip_days": (date.fromisoformat(row["deliver_on"]) - date.fromisoformat(row["planned_on"])).days,
-        "review_overdue": row["status"] == "delivered" and "" < row["review_by"] < as_of.isoformat(),
-        "delivery_overdue": row["status"] == "planned" and row["deliver_on"] < as_of.isoformat(),
-    } for row in sorted(records["key_dates"], key=lambda row: row["deliver_on"])]
+    def client_steps(task_id: str) -> list[dict[str, Any]]:
+        """What the client does or decides for one milestone, still to do first, each by its date."""
+        found = [{"kind": "action", "id": d["id"], "name": d["name"], "date": d["due"], "when": d["when"],
+                  "status": d["status"], "late": d["overdue"]} for d in actions if d["task_id"] == task_id]
+        found += [{"kind": "decision", "id": d["id"], "name": d["subject"], "date": d["decide_by"], "when": None,
+                   "status": "completed" if d["status"] == "decided" else "not_started", "late": d["overdue"]}
+                  for d in decisions if d["task_id"] == task_id]
+        return sorted(found, key=lambda s: (s["status"] == "completed", s["date"] is None, s["date"] or ""))
 
-    def clashes(entry: dict[str, str]) -> list[dict[str, Any]]:
-        """Reviews and open decisions that fall while this person is away, and for our team, deliveries."""
-        name = _name(entry["name"])
-        # A review already done cannot clash with anyone's leave.
-        found = [{"kind": "key_date", "id": k["id"], "text": f"Review of {k['deliverable']}"} for k in key_dates
-                 if k["status"] != "reviewed" and k["deliver_on"] <= entry["end"] and entry["start"] <= (k["review_by"] or k["deliver_on"])
-                 and name in {_name(p["name"]) for p in k["reviewers"]}]
-        found += [{"kind": "decision", "id": row["id"], "text": f"Decision due: {row['subject']}"} for row in heads
-                  if row["status"] == "open" and row["decide_by"] and entry["start"] <= row["decide_by"] <= entry["end"]
-                  and name in {_name(p["name"]) for p in row["deciders"]}]
-        if entry["side"] == "unity":
-            # Only what is still to be delivered or reached can clash, as with reviews above.
-            found += [{"kind": "key_date", "id": k["id"], "text": f"Delivery of {k['deliverable']}"} for k in key_dates
-                      if k["status"] == "planned" and entry["start"] <= k["deliver_on"] <= entry["end"]]
-            found += [{"kind": "milestone", "id": m["id"], "text": f"Milestone: {m['name']}"} for m in milestones
-                      if m["status"] != "completed" and entry["start"] <= m["date"] <= entry["end"]]
-        return found
+    groups: list[dict[str, Any]] = []
+    for group in now.plan["groups"]:
+        tasks: list[dict[str, Any]] = [{
+            "id": task["id"], "name": task["name"], "summary": task.get("summary"),
+            "start": task["start"], "end": task["end"], "week": _monday(task["end"]),
+            "status": now.statuses[task["id"]]["status"],
+            # Shown so the client can plan for it, and left out of every count, since it may never be built.
+            "possible": "possible" in task,
+            "changed": changed.get(task["id"]), "source": source(task["id"]),
+            "subtasks": [{
+                "id": s["id"], "name": s["name"], "status": now.statuses[s["id"]]["status"],
+                "changed": changed.get(s["id"]), "source": source(s["id"]),
+            } for s in task["subtasks"]],
+            "client_steps": client_steps(task["id"]),
+            "handed_over": [{key: d[key] for key in ("name", "due", "when", "status")}
+                            for d in deliverables if d["from"] == "unity" and d["task_id"] == task["id"]],
+        } for task in group["tasks"]]
+        firm = [task for task in tasks if not task["possible"]]
+        groups.append({
+            "id": group["id"], "name": group["name"], "summary": group.get("summary"),
+            "status": _phase_status([task["status"] for task in firm]),
+            "start": min(task["start"] for task in firm), "end": max(task["end"] for task in firm),
+            "done": sum(task["status"] == "completed" for task in firm), "total": len(firm), "tasks": tasks,
+        })
 
-    leave = [entry | {"clashes": clashes(entry)} for entry in sorted(current["leave"], key=lambda e: e["start"])]
+    releases: list[dict[str, Any]] = [{
+        "id": m["id"], "name": m["name"], "detail": m.get("detail"), "icon": m.get("icon"), "date": m["date"],
+        "when": m.get("when"), "status": now.statuses[m["id"]]["status"], "group_id": _row_for(m["date"], groups),
+    } for m in sorted(now.plan["milestones"], key=lambda m: m["date"])]
 
-    # The chart spans the engagement and every key date, open decision and leave it shows.
-    shown = [project["start"], project["end"], current["as_of"]]
-    shown += [d["due"] for d in deliverables if d["due"]]
-    shown += [task["changes"][0][key] for task in tasks_by_id.values() if task.get("changes")
-              for key in ("start_was", "end_was")]
-    shown += [k[key] for k in key_dates for key in ("planned_on", "deliver_on", "review_by") if k[key]]
-    shown += [row["decide_by"] for row in heads if row["status"] == "open" and row["decide_by"]]
-    shown += [entry[key] for entry in leave for key in ("start", "end")]
-    grid = _grid(date.fromisoformat(min(shown)), date.fromisoformat(max(shown)))
+    # Named people's time away is for the team to plan around, so the client page has none of it.
+    leave = [entry | {"clashes": _clashes(entry, records["key_dates"], open_decisions, releases)}
+             for entry in sorted(current["leave"], key=lambda e: e["start"])] if internal else []
 
-    history = [_history_entry(pid, update, snap, before)
-               for (pid, update, snap), before in zip(snapshots, [None] + [s for _, _, s in snapshots])]
-    history.reverse()
-    questions = [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
-                  "unlocks": q.get("unlocks")} for q in current["questions"]]
-    asks = _asks([blocker_view(b) for b in blockers if b["side"] == "client"], key_dates, heads, deliverables, questions)
+    # The chart spans the engagement and everything drawn on it.
+    drawn = [project["start"], project["end"], current["as_of"]]
+    drawn += [d["due"] for d in actions if d["due"]] + [d["decide_by"] for d in open_decisions if d["decide_by"]]
+    drawn += [entry[key] for entry in leave for key in ("start", "end")]
 
-    summary = _summary(groups, milestones, key_dates, deliverables, heads, asks, as_of)
-    summary["moved"] = any(since.values())
-    summary["progress"] = _progress(now)
-    summary["previous_progress"] = _progress(previous) if previous else None
-
+    firm_tasks = [task for group in groups for task in group["tasks"] if not task["possible"]]
     view: dict[str, Any] = {
         "page": "full", "preview": False,
         "audience": "internal" if internal else "client",
@@ -273,113 +195,86 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
             "state": current["state"], "as_of": current["as_of"],
             "generated_at": current["generated_at"], "published_at": current["published_at"],
             "compared_to": previous_as_of,
-            "headline": current["headline"], "changes": current["changes"], "health": current.get("health"),
             # Weeks of the engagement, counted from its first day, as the client was told the length.
             "week": (as_of - start).days // 7 + 1, "weeks": (end - start).days // 7 + 1,
         },
-        "summary": summary,
-        "grid": grid,
+        "figures": {
+            "done": sum(task["status"] == "completed" for task in firm_tasks), "total": len(firm_tasks),
+            "in_progress": sum(task["status"] == "in_progress" for task in firm_tasks),
+            "next_release": next((r for r in releases if r["status"] != "completed" and r["date"] >= current["as_of"]), None),
+            "last_release": releases[-1] if releases else None,
+            "decisions": _still_open([d["decide_by"] for d in open_decisions], as_of),
+            "actions": _still_open([d["due"] for d in actions if d["status"] != "completed"], as_of),
+        },
+        "grid": {"start": _monday(min(drawn)), "end": (date.fromisoformat(_monday(max(drawn))) + timedelta(days=6)).isoformat()},
         "groups": groups,
-        "milestones": milestones,
-        "deliverables": deliverables,
+        "releases": releases,
+        "actions": actions,
         "cdrs": cdrs,
-        "cdr_summary": cdr_summary,
-        "key_dates": key_dates,
         "leave": leave,
-        "blockers": [blocker_view(b) for b in blockers],
-        "risks": current["risks"],
-        "asks": asks,
-        "history": history,
-        "drift": drift(now.plan),
+        "blockers": [{
+            "id": b["id"], "summary": b["summary"], "side": b["side"],
+            "owner": b.get("owner") if internal or b["side"] != "unity" else None, "since": b.get("since"),
+            "holds_up": [{"id": task_id, "name": task_names[task_id]} for task_id in b.get("holds_up", [])],
+            "why_it_matters": b.get("why_it_matters"), "deliverable": b.get("deliverable"),
+        } for b in current["blockers"]],
+        "risks": [{key: r[key] for key in ("id", "summary", "impact", "mitigation")}
+                  | {"owner": r["owner"] if internal else None} | about(r) for r in current["risks"]],
+        "questions": [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
+                       "unlocks": q.get("unlocks")} | about(q) for q in current["questions"] if "answer" not in q],
+        # Every answer so far, latest week first, each kept in the update it was given in.
+        "answered": [{"as_of": update["as_of"], "questions": answers} for _, update, _ in reversed(snapshots)
+                     if (answers := [{"question": q["question"], "answer": q["answer"]} for q in update["questions"] if "answer" in q])],
+        "history": [{"id": pid, "state": update["state"], "as_of": update["as_of"], "published_at": update["published_at"],
+                     "headline": update["headline"], "changes": update["changes"]} for pid, update, _ in reversed(snapshots)],
     }
     if internal:
         view["project"]["linear_project_url"] = project.get("linear_project_url")
     return view
 
 
-def _asks(client_blockers: list[dict[str, Any]], key_dates: list[dict[str, Any]], decisions: list[dict[str, Any]],
-          deliverables: list[dict[str, Any]], questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Everything the client owes, in one list: what is holding work up, then by date, undated last."""
-    def ask(kind: str, name: str, who: str | None, day: str | None, **more: Any) -> dict[str, Any]:
-        return {"kind": kind, "name": name, "who": who, "date": day, "when": None, "late": False, "since": None,
-                "note": None} | more
-
-    def names(people: list[dict[str, str]]) -> str | None:
-        return ", ".join(person["name"] for person in people) or None
-
-    waited_for = {d["id"]: d for d in deliverables}
-    blocking = {b["deliverable"] for b in client_blockers}
-    open_decisions = [d for d in decisions if d["status"] == "open"]
-    nobody = sum(not d["deciders"] for d in open_decisions)
-    dated = [ask("review", k["deliverable"], names(k["reviewers"]), k["review_by"], late=k["review_overdue"])
-             for k in key_dates if k["status"] == "delivered"]
-    dated += [ask("decision", d["subject"], names(d["deciders"]), d["decide_by"], late=d["overdue"]) for d in open_decisions]
-    # A deliverable that is holding work up is already listed as the blocker, which says when it was due.
-    dated += [ask("work", d["name"], d["owner"], d["due"], when=d["when"], late=d["overdue"])
-              for d in deliverables if d["from"] == "client" and d["status"] != "completed" and d["id"] not in blocking]
-    dated.sort(key=lambda item: (item["date"] is None, item["date"] or ""))
-    return ([ask("blocker", b["summary"], b["owner"], None, note=_waiting_for(b), since=b["since"],
-                 late=b["deliverable"] is not None and waited_for[b["deliverable"]]["overdue"]) for b in client_blockers]
-            # No decision can be made until it is agreed who makes it, so that is asked for once and first.
-            + ([ask("deciders", f"Agree who decides {nobody} of the {len(open_decisions)} open decisions"
-                    if len(open_decisions) > 1 else "Agree who makes the open decision", None, None)] if nobody else [])
-            + dated
-            + [ask("question", q["question"], q["answer_owner"], None,
-                   note=f"Unlocks: {q['unlocks']}" if q["unlocks"] else None) for q in questions])
+def _still_open(dates: list[str | None], as_of: date) -> dict[str, Any]:
+    """How many are open, past their date, and due within two weeks of the update; and if none is due, which come next."""
+    today, until = as_of.isoformat(), (as_of + timedelta(days=_DUE_SOON_DAYS)).isoformat()
+    dated = sorted(day for day in dates if day)
+    soon, later = [day for day in dated if today <= day <= until], [day for day in dated if day > until]
+    return {"open": len(dates), "late": sum(day < today for day in dated), "soon": len(soon), "until": until,
+            "next": {"date": later[0], "count": later.count(later[0])} if later and not soon else None}
 
 
-def _waiting_for(blocker: dict[str, Any]) -> str | None:
-    """What a client blocker unlocks and why it matters, in one line."""
-    parts = [f"Unlocks {', '.join(blocker['holds_up'])}."] if blocker["holds_up"] else []
-    parts += [blocker["why_it_matters"]] if blocker["why_it_matters"] else []
-    return " ".join(parts) or None
+def _row_for(day: str, groups: list[dict[str, Any]]) -> str:
+    """The phase whose row on the Gantt a release sits on: the first to end on or after its day, or the last of all."""
+    after = [group for group in groups if group["end"] >= day]
+    return min(after, key=lambda g: g["end"])["id"] if after else max(groups, key=lambda g: g["end"])["id"]
 
 
-def _summary(groups: list[dict[str, Any]], milestones: list[dict[str, Any]], key_dates: list[dict[str, Any]],
-             deliverables: list[dict[str, Any]], decisions: list[dict[str, Any]], asks: list[dict[str, Any]],
-             as_of: date) -> dict[str, Any]:
-    """What the summary shows: where each phase stands, what comes next and what the client owes."""
-    stages = [task for group in groups for task in group["tasks"]]
-    ahead = [{"kind": "milestone", "name": m["name"], "detail": m["detail"], "date": m["date"], "when": m["when"],
-              "late": m["overdue"]} for m in milestones if m["status"] != "completed"]
-    ahead += [{"kind": "key_date", "name": k["deliverable"], "detail": None, "date": k["deliver_on"], "when": None,
-               "late": k["delivery_overdue"]} for k in key_dates if k["status"] == "planned"]
-    ahead += [{"kind": "deliverable", "name": d["name"], "detail": None, "date": d["due"], "when": d["when"],
-               "late": d["overdue"]} for d in deliverables
-              if d["from"] == "unity" and d["status"] != "completed" and d["due"]]
-    # A stage that ends with something handed over is one event, named by what is handed over.
-    handed_over = {(d["task_id"], d["due"]) for d in deliverables if d["from"] == "unity" and d["status"] != "completed"}
-    ahead += [{"kind": "stage", "name": t["name"], "detail": None, "date": t["end"], "when": None, "late": t["late"]}
-              for t in stages if t["status"] != "completed" and (t["id"], t["end"]) not in handed_over]
-    late = sum(bool(item["late"]) for item in ahead)
-    ahead = sorted((item for item in ahead if not item["late"]), key=lambda item: item["date"])
-    upcoming = next((m for m in milestones if m["status"] != "completed" and m["date"] >= as_of.isoformat()), None)
-    open_decisions = [d for d in decisions if d["status"] == "open"]
-    due = sorted(d["decide_by"] for d in open_decisions if d["decide_by"] and not d["overdue"])
-    return {
-        "phases": [{
-            "id": g["id"], "name": g["name"], "status": _phase_status([t["status"] for t in g["tasks"]]),
-            "stages": [t["status"] for t in g["tasks"]], "late": sum(t["late"] for t in g["tasks"]),
-            "start": min(t["start"] for t in g["tasks"]), "end": max(t["end"] for t in g["tasks"]),
-        } for g in groups],
-        "stages": {"total": len(stages), "done": sum(t["status"] == "completed" for t in stages),
-                   "under_way": sum(t["status"] == "in_progress" for t in stages),
-                   "blocked": sum(t["status"] == "blocked" for t in stages), "late": sum(t["late"] for t in stages)},
-        "next_milestone": {key: upcoming[key] for key in ("name", "detail", "date", "when")} if upcoming else None,
-        "decisions": {"recorded": len(decisions), "open": len(open_decisions), "overdue": sum(d["overdue"] for d in open_decisions),
-                      "next_due": due[0] if due else None, "due_then": due.count(due[0]) if due else 0},
-        "late": late, "coming_up": ahead[:_SUMMARY_ITEMS], "coming_up_more": len(ahead[_SUMMARY_ITEMS:]),
-        "asks": asks[:_SUMMARY_ITEMS], "asks_more": len(asks[_SUMMARY_ITEMS:]),
-    }
+def _clashes(entry: dict[str, str], key_dates: list[dict[str, str]], open_decisions: list[dict[str, Any]],
+             releases: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Reviews and open decisions that fall while this person is away, and for our team, deliveries and releases."""
+    name = _name(entry["name"])
+    # A review already done cannot clash with anyone's leave.
+    found = [{"kind": "key_date", "id": k["id"], "text": f"Review of {k['deliverable']}"} for k in key_dates
+             if k["status"] != "reviewed" and k["deliver_on"] <= entry["end"] and entry["start"] <= (k["review_by"] or k["deliver_on"])
+             and name in {_name(p["name"]) for p in json.loads(k["reviewers"])}]
+    found += [{"kind": "decision", "id": d["id"], "text": f"Decision due: {d['subject']}"} for d in open_decisions
+              if d["decide_by"] and entry["start"] <= d["decide_by"] <= entry["end"]
+              and name in {_name(p["name"]) for p in d["deciders"]}]
+    if entry["side"] == "unity":
+        # Only what is still to be delivered or reached can clash, as with reviews above.
+        found += [{"kind": "key_date", "id": k["id"], "text": f"Delivery of {k['deliverable']}"} for k in key_dates
+                  if k["status"] == "planned" and entry["start"] <= k["deliver_on"] <= entry["end"]]
+        found += [{"kind": "release", "id": r["id"], "text": f"Release: {r['name']}"} for r in releases
+                  if r["status"] != "completed" and entry["start"] <= r["date"] <= entry["end"]]
+    return found
 
 
-def _phase_status(stages: list[str]) -> str:
-    """A phase is complete when every stage is, blocked when any is, and under way once any has started."""
-    if all(status == "completed" for status in stages):
+def _phase_status(milestones: list[str]) -> str:
+    """A phase is complete when every milestone is, blocked when any is, and in progress once any has started."""
+    if all(status == "completed" for status in milestones):
         return "completed"
-    if "blocked" in stages:
+    if "blocked" in milestones:
         return "blocked"
-    return "in_progress" if any(status != "not_started" for status in stages) else "not_started"
+    return "in_progress" if any(status != "not_started" for status in milestones) else "not_started"
 
 
 def _previous(snapshots: list[tuple[str, dict[str, Any], Snapshot]],
@@ -394,40 +289,20 @@ def _previous(snapshots: list[tuple[str, dict[str, Any], Snapshot]],
     raise DataError([f"compared_to names {compared['id']}, which is not in updates/published"])
 
 
-def _history_entry(pid: str, update: dict[str, Any], snap: Snapshot,
-                   before: Snapshot | None) -> dict[str, Any]:
-    return {"id": pid, "state": update["state"], "as_of": update["as_of"],
-            "published_at": update["published_at"], "headline": update["headline"],
-            "changes": update["changes"], "moved": moved(before, snap) if before else None,
-            "progress": _progress(snap)}
-
-
-def _progress(snap: Snapshot) -> dict[str, int]:
-    """How far the plan had got at one update, for the week-by-week view."""
-    stages = [task for group in snap.plan["groups"] for task in group["tasks"]]
-    # A stage with no steps of its own counts as one step.
-    steps = [item["id"] for task in stages for item in (task["subtasks"] or [task])]
-    done = {item_id for item_id, found in snap.statuses.items() if found["status"] == "completed"}
-    return {"steps": len(steps), "steps_done": sum(step in done for step in steps),
-            "stages": len(stages), "stages_done": sum(task["id"] in done for task in stages),
-            "decisions_open": sum(row["status"] == "open" for row in snap.cdrs)}
-
-
 def _changed(moves: dict[str, list[dict[str, Any]]]) -> dict[str, str]:
     """What happened to each item since the last update: the first of _CHANGED_KEYS that holds it."""
-    return {item["id"]: key for key in reversed(_CHANGED_KEYS) for item in moves.get(key, [])}
+    return {item["id"]: key for key in reversed(_CHANGED_KEYS) for item in moves[key]}
 
 
-def _grid(start: date, end: date) -> dict[str, Any]:
-    """Week columns from the Monday on or before the start, through the end date."""
-    first = start - timedelta(days=start.weekday())
-    weeks = []
-    day = first
-    while day <= end:
-        weeks.append(day.isoformat())
-        day += timedelta(days=7)
-    last = date.fromisoformat(weeks[-1]) + timedelta(days=6)
-    return {"start": first.isoformat(), "end": last.isoformat(), "weeks": weeks}
+def _monday(day: str) -> str:
+    """The Monday of a day's week, as "w/c" gives it."""
+    found = date.fromisoformat(day)
+    return (found - timedelta(days=found.weekday())).isoformat()
+
+
+def _lines(text: str) -> list[str]:
+    """A register cell that holds one option a line, without any bullet typed before it."""
+    return [line.strip().lstrip("-*•").strip() for line in text.splitlines() if line.strip()]
 
 
 def _name(value: str) -> str:
