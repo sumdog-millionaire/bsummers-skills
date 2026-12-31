@@ -7,8 +7,23 @@ team makes about how to build; a CDR records one the client owns. If the team co
 asking the client, it is a DDR.
 
 The register exists only in a project with a client who signs off decisions; `setup-matt-pocock-skills`
-asks. It is written for the client to read: every cell can be shown to them, so nothing internal goes
-in a row.
+asks.
+
+## Written for the client
+
+**Every row goes to the client.** Every cell can be shown to them, `rationale` and `evidence` included,
+so nothing internal goes in a row. They read it as it stands, often weeks later and without anyone
+there to explain. So:
+
+- **A busy person understands it on one reading**, without having been in the discussion. Say what
+  something does instead of naming it; if a name is needed, explain it in the same sentence.
+- **No jargon**: none of the team's words, abbreviations or internal references.
+- **Short.** `subject` is a few words, `question` is one sentence, each option is one line, and
+  `recommendation` is one or two sentences.
+- **One question a row.** Two choices are two rows.
+
+"Which retention policy applies to the raw ingest store?" fails all of this. "How long may we keep the
+invoices you send us?" passes.
 
 Two things make a CDR different from a DDR, and both come from one lesson: decisions get reopened when
 new people arrive.
@@ -28,7 +43,7 @@ Nineteen, in this order. **Every field is double-quoted, always**, as in the DDR
 | `raised` | `planned`: named in the plan at the start. `requested`: raised by the client along the way |
 | `subject` | What it is about, in the client's words |
 | `question` | The decision needed, as one question the client can answer without having been in the discussion |
-| `options` | Each option and its effect, including any effect on timeline and fees |
+| `options` | One option a line, with a line break between them inside the quotes: the choice, a colon, then its effect in a few words, including any known effect on dates. Leave an unknown effect out, and never mention fees. Empty when the client is free to answer in their own words |
 | `recommendation` | The team's recommended option and why |
 | `deciders` | A JSON list of `{"name": ..., "role": ...}`, filled in once the client has agreed who decides; `[]` until then |
 | `decide_by` | The date the decision locks, ISO `YYYY-MM-DD` |
@@ -77,13 +92,13 @@ When a decided decision changes, or an open one needs a new date or a new questi
 - it keeps the old row's `subject` and `raised`, so a filter on either still finds the whole chain.
 - its `deciders` lists every decider on the old row, plus anyone new. A newcomer cannot overturn a
   decision alone.
-- when it changes a decided row, its `options` state the effect on timeline and fees, agreed before
-  anything is built.
+- when it changes a decided row, its `options` state the effect on dates, agreed before anything is
+  built.
 
 Following `supersedes` back from any row reaches the original. So the decisions the plan named at the
 start are always the rows `raised` as `planned` that supersede nothing, and the chain from each shows
 what became of it. A `requested` row works the same way: "the button text is in capitals" changed to
-lower case is a new row superseding it, whose options say the change has no effect on timeline or fees.
+lower case is a new row superseding it, whose options say the change has no effect on dates.
 
 ## Links
 
@@ -102,11 +117,13 @@ never overwrite the newer file.
 
 ## Example
 
-Two rows (wrapped here; each is one line in the file):
+Two rows. The only line breaks inside a row are between its options:
 
 ```csv
-"C3","superseded","planned","Invoice reminders","How many days after the due date is the first reminder sent?","7 days: earlier payment, more complaints. 14 days: fewer complaints, slower payment.","7 days, since most late invoices are paid within a week of a reminder.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","2027-02-01","7 days","Cash flow matters more than complaints this year.","2027-01-28","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","Steering meeting 2027-01-28","3. Reminders","ENG-140","D21","","C9"
-"C9","decided","planned","Invoice reminders","How many days after the due date is the first reminder sent?","Stay at 7 days: no change. Move to 10 days: a small rework, no effect on fees.","Move to 10 days, since complaints doubled in the pilot.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}, {""name"": ""Ana Ruiz"", ""role"": ""Head of customer service""}]","2027-03-15","10 days","Complaints in the pilot outweighed the payment gain.","2027-03-10","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","Email from the finance director, 2027-03-10","3. Reminders","ENG-171","D21;D30","C3",""
+"C3","superseded","planned","Invoice reminders","How many days after the due date is the first reminder sent?","7 days: earlier payment, more complaints.
+14 days: fewer complaints, slower payment.","7 days, since most late invoices are paid within a week of a reminder.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","2027-02-01","7 days","Cash flow matters more than complaints this year.","2027-01-28","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","Steering meeting 2027-01-28","3. Reminders","ENG-140","D21","","C9"
+"C9","decided","planned","Invoice reminders","How many days after the due date is the first reminder sent?","Stay at 7 days: no change.
+Move to 10 days: a small rework, no effect on dates.","Move to 10 days, since complaints doubled in the pilot.","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}, {""name"": ""Ana Ruiz"", ""role"": ""Head of customer service""}]","2027-03-15","10 days","Complaints in the pilot outweighed the payment gain.","2027-03-10","[{""name"": ""Sam Lee"", ""role"": ""Finance director""}]","Email from the finance director, 2027-03-10","3. Reminders","ENG-171","D21;D30","C3",""
 ```
 
 ## Checks

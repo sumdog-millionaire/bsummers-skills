@@ -28,6 +28,11 @@ following the tracker doc's milestone and label rules:
 Show the whole draft and create nothing until the project owner says yes: milestones and their dates
 are what the client is shown. Then close the project map.
 
+If the project has a client decision register and the `progress-updates` skill is installed, offer to
+set up the client's weekly progress update next, and on yes call the Skill tool with
+"progress-updates". Its milestones come from these, so it cannot be set up sooner. The plan can
+still change afterwards.
+
 ## Milestone maps
 
 Chart one by invoking with a milestone. The map issue sits in that milestone, its destination is the

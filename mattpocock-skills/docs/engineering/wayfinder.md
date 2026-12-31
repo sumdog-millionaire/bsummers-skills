@@ -63,6 +63,8 @@ Research is the only exception to *one ticket per session*. A research ticket al
 
 On a team, a colleague can **review** a milestone map: one comment of numbered changes, one reply accepting or rejecting each, and only what is still disputed goes to a joint session. Once two or more milestone maps exist, every session first runs a **check** for contradictions, work done twice and broken interfaces across milestones. A solo project never needs review, and a small one needs only the project map.
 
+On a project where a client signs off decisions, wayfinder offers to set up the client's weekly progress update once the delivery plan exists, if the `progress-updates` skill is installed. The update reports on the plan's milestones, so it cannot start sooner.
+
 ## Common questions
 
 **How is this different from `/grill-with-docs`? Which should I start with?**
