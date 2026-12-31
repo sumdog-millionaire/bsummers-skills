@@ -165,7 +165,13 @@ a.figure:nth-last-child(-n+2) b { color: var(--ask); }
 [data-found] { box-shadow: 0 0 0 3px var(--forest); }
 @media (hover: hover) { .box:hover:not([data-found]) { box-shadow: 0 0 0 2px var(--forest); } .phase-name button:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
-.box-body { display: grid; gap: .5rem; margin: 0 .55rem; padding: .45rem 0 .5rem; border-top: 1px solid rgba(28, 39, 29, .14); font-size: var(--text); line-height: 1.3; }
+/* The parts of a row's open boxes share one set of lines, so each part starts at the same height in all of them. */
+.box-body { display: grid; grid-row: 2 / span 4; grid-template-rows: subgrid; margin: 0 .55rem; padding: .45rem 0 .5rem; border-top: 1px solid rgba(28, 39, 29, .14); font-size: var(--text); line-height: 1.3; }
+.about { display: grid; align-content: start; gap: .5rem; }
+.box-body > section { margin-top: .5rem; }
+.ours { grid-row: 2; }
+.theirs { grid-row: 3; }
+.handed { grid-row: 4; }
 .box-body h4 { display: flex; justify-content: space-between; gap: .5rem; font-size: 1em; }
 .box-body h4 span { color: var(--muted); font-weight: 450; }
 .steps > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem; padding-block: .3rem; line-height: 1.25; }
@@ -186,8 +192,10 @@ a.figure:nth-last-child(-n+2) b { color: var(--ask); }
 /* An open row's boxes are all as tall as its longest; the closed rows keep the height they had, so only what is below moves. */
 @media screen {
   [data-open] .board { grid-template-rows: none; align-content: start; max-height: none; }
-  [data-open] .boxes { grid-auto-rows: auto; }
-  [data-open] .box { min-height: var(--closed); }
+  /* An open box spans five lines, so the space between boxes is a margin: a gap would come between its parts too. */
+  [data-open] .boxes { grid-auto-rows: auto; row-gap: 0; margin-bottom: -.3rem; }
+  [data-open] .box { min-height: var(--closed); margin-bottom: .3rem; }
+  .box:has(> .box-body:not([hidden])) { display: grid; grid-row: span 5; grid-template-rows: subgrid; }
   .box:has(> .box-body:not([hidden])) h3 { flex: none; min-height: var(--closed); }
   /* Only the client's steps: every other part of a box goes, with the milestones and phases that have none. */
   [data-client-only] :is(.phase, .box, .box-body > *):not(:has(.ask)), [data-client-only] .phase-summary { display: none; }
@@ -392,20 +400,22 @@ a.figure:nth-last-child(-n+2) b { color: var(--ask); }
 
 @page { size: A4 landscape; margin: 9mm 11mm 11mm; @bottom-left { color: #59615a; font: 500 7.5pt "UA Saans", system-ui, sans-serif; } }
 @media print {
-  :root { font-size: 11px; background: var(--white); }
+  /* page.js picks the letter size, so that any number of milestones fills one sheet. */
+  :root { font-size: var(--paper-letter); background: var(--white); }
   body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   header { position: static; min-height: 3.2rem; padding-inline: 1rem; border-radius: .5rem; }
   .pages, .tools :is(a, button), .past-bar, .page-tools, .page:not(#milestones-page), .box-body, .phase-summary, .caret, .arrow, .side .button, .side-filter, .answered, .side summary, .no-print, .detail { display: none !important; }
-  #milestones-page, #milestones-page[hidden] { display: flex !important; gap: .7rem; height: 172mm; min-height: 0; padding: .7rem 0 0; }
+  #milestones-page, #milestones-page[hidden] { display: flex !important; gap: .7rem; height: calc(189mm - 3.2rem); min-height: 0; padding: .7rem 0 0; }
+  .board { max-height: none; }
   /* Paper shows every blocker, risk and question, whatever is turned off on screen. */
   .side[hidden], .side section[hidden] { display: block !important; }
-  .side { position: static; width: 19rem; max-height: none; overflow: visible; font-size: .95rem; }
+  .side { position: static; align-self: stretch; width: 19rem; max-height: none; overflow: visible; font-size: .95rem; }
   .side li { break-inside: avoid; }
   .card { box-shadow: none; border: 1px solid #d3d5d3; }
   [data-found] { box-shadow: none; }
   /* A bar with more than fits beside the milestones prints across a second sheet instead. */
   #milestones-page:has([data-long]) { display: block !important; height: auto; }
   .split:has([data-long]) { display: block; }
-  .split:has([data-long]) .board { height: 138mm; margin-top: .7rem; }
+  .split:has([data-long]) .board { height: calc(189mm - 12.2rem); margin-top: .7rem; }
   .side[data-long] { width: auto; margin: 0; break-before: page; columns: 3; }
 }

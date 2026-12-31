@@ -59,8 +59,9 @@ Chrome or Edge only for PDFs; a connector (Linear, Microsoft 365, Notion, Folio)
 
 - **Set up a project, or rebuild its plan:** follow [references/setup.md](references/setup.md).
 - **Prepare or refresh this week's update:** Weekly update, below.
-- **Change something in this week's draft** (a word, a status, an answer): edit it, run `check` and `build --preview`, look
-  at what changed and report only that. The sources stay unread unless the user asks.
+- **Change something in this week's draft** (a word, a status, an answer): edit it, set `as_of` to today, or leave it
+  if the update is for a later date, run `check` and `build --preview`, look at what changed and report only that. The
+  sources stay unread unless the user asks.
 - **Approve or publish:** Publish, below. Do not refresh first.
 - **Present, or open for the team:** `build`, then open the client page or the internal page. Nothing is read or changed.
 - **See an earlier week:** Past updates, in the header of this week's page.
@@ -72,7 +73,7 @@ Chrome or Edge only for PDFs; a connector (Linear, Microsoft 365, Notion, Folio)
 1. **Start** with `start --as-of <steering committee date>`. If the date is not in the request, `sources.md` or the
    calendar, ask for it first. `start` carries forward blockers, risks, unanswered questions, hand-set statuses and current
    leave. The draft is on the machine that made it, so if a colleague began this week's, get their file rather than
-   starting another. If a draft exists, carry on with it: set `as_of` to the date this update is for, take out leave that
+   starting another. If a draft exists, carry on with it: set `as_of` to today, or to the later date it is for, take out leave that
    has ended, read the sources again and re-run `tick`. Nothing in it counts as confirmed until this week's grilling. If last
    week's update was committed on a branch of its own, merge that first: two updates started from the same one cannot both
    be kept.

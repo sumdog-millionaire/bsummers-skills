@@ -26,8 +26,10 @@ own frozen data, so one link opens any week. The list of past updates gives each
 
 `build --preview` writes the client page and the brief from a copy of the folder in which the draft has
 been published, so what is approved is what is later published; both say "Preview, not published". `build --pdf` prints the
-client page with Chrome or Edge. Any page prints as its Milestones page, with every box closed, on one sheet of A4. The
-page measures its right-hand bar just before printing, and one too long to stand beside the milestones takes a second sheet.
+client page with Chrome or Edge. Any page prints as its Milestones page, with every box closed, on one sheet of A4. Just
+before printing, the page picks the letter size from its number of rows and the length of its right-hand bar, and the boxes
+stretch to the foot of the sheet, so any number of milestones fills it. A bar too long to stand beside the milestones takes
+a second sheet.
 
 ## What each part shows
 

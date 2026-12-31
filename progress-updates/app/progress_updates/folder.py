@@ -96,9 +96,8 @@ class ProgressFolder:
         items, before = index(plan), publications[-1][1]["overrides"] if publications else {}
         as_of = date.fromisoformat(draft["as_of"])
         notes = []
-        if (today - as_of).days > 6:
-            notes.append(f"This update is dated {as_of}, {(today - as_of).days} days ago: is that still the date it is for? "
-                         "If not, correct as_of and read the sources again")
+        if as_of < today:
+            notes.append(f"This update is dated {as_of}, and today is {today}: set as_of to today, or to the later date it is for")
         # Nothing completes a milestone but the team saying so.
         notes += [f"{m['name']}: reached? It was due on {m['date']}, and the page does not show it as reached until it is set complete by hand"
                   for m in plan["milestones"]

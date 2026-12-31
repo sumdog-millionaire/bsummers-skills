@@ -8,6 +8,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -32,7 +34,7 @@ from fixture import (
     write_registers,
 )
 
-from progress_updates.build import render, write_pages, write_pdf, write_preview
+from progress_updates.build import _BROWSERS, render, write_pages, write_pdf, write_preview
 from progress_updates.cli import main, moved_in_draft
 from progress_updates.folder import ProgressFolder
 from progress_updates.model import DataError, read_json
@@ -288,9 +290,10 @@ class CheckTest(FolderTest):
                       "'Test accounts for the booking system' (BA-9): should it keep only our own work?", notes)
         self.assertIn("BA-10 is behind 2 steps (Try the test accounts; Try them again), so they all tick together: which one does it prove?", notes)
 
-    def test_a_draft_left_for_a_week_is_asked_about(self) -> None:
+    def test_a_draft_with_a_past_date_is_asked_about(self) -> None:
         self.assertNotIn("This update is dated", " ".join(self.asked()))
-        self.assertIn("This update is dated 2027-02-05, 14 days ago", self.folder.to_confirm(date(2027, 2, 19))[0])
+        self.assertEqual(self.folder.to_confirm(date(2027, 2, 6))[0], "This update is dated 2027-02-05, and today is "
+                         "2027-02-06: set as_of to today, or to the later date it is for")
 
     def test_every_moved_date_is_offered_as_a_line_for_the_week(self) -> None:
         def move(plan: dict[str, Any]) -> None:
@@ -1049,6 +1052,19 @@ class PageTest(FolderTest):
     def test_the_codes_own_notes_stay_out_of_the_page(self) -> None:
         page = render(build_view(self.folder, "client"), self.fonts())
         self.assertNotRegex(page, r"(?m)^\s*//|/\*")
+
+    @unittest.skipUnless(any(map(shutil.which, _BROWSERS)), "needs Google Chrome or Microsoft Edge")
+    def test_any_number_of_milestones_prints_on_one_sheet(self) -> None:
+        for count in (1, 20, 60):
+            view = build_view(self.folder, "client")
+            view["blockers"] = view["risks"] = view["questions"] = []
+            group = view["groups"][0]
+            group["tasks"] = [{**group["tasks"][0], "id": f"task-{n}"} for n in range(count)]
+            view["groups"] = [group]
+            page = self.root / f"{count}.html"
+            page.write_text(render(view, self.fonts()), encoding="utf-8")
+            with self.subTest(milestones=count):
+                self.assertEqual(len(re.findall(rb"/Type\s*/Page\b", write_pdf(page).read_bytes())), 1)
 
     def test_a_pdf_that_fails_still_leaves_the_pages_listed(self) -> None:
         out, err = io.StringIO(), io.StringIO()

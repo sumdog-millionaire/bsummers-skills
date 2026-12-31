@@ -82,6 +82,10 @@ splitting it.
 - **Milestones and steps** start with a verb. Leave out words that repeat down the page and add nothing, such as
   "workstream". A name fits on one line at up to about 45 characters, or 28 for an action or decision,
   whose date stands beside it.
+- **Every step is an action that is clearly done or not done.** The client watches these tick, so name the result that
+  ticks it: a session held, a thing built, a number counted, a list agreed, an approval given. "Check", "look into",
+  "understand" and "settle" never clearly finish: write "Count the invoices with no due date", not "Understand the gaps
+  in the invoices". Give a meeting its purpose: "Session with Finance to agree the reminder wording".
 - **Decisions** have a short name, one question, and one line for each option. Leave the options empty where the
   client should answer freely.
 - **Bad news is said plainly, once, with what happens next.** The page shows a new date without saying it moved, so when a

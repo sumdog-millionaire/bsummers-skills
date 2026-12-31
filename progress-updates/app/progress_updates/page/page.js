@@ -70,8 +70,12 @@
   const dueWords = (item) => (item.when ? esc(item.when) : item.date ? num(shortDate(item.date)) : NO_DATE);
   const wasDue = (item) => `<span class="tag">Was due ${dueWords(item)}</span>`;
 
-  // The height beside the milestones on a printed sheet, in rem; the print rules in page.css set it.
-  const PAPER_SPACE = 48;
+  // A printed sheet is 190mm high inside its margins. The header, figures and headings take the first rem of it.
+  const SHEET = 190 * 96 / 25.4;
+  const ABOVE_BOARD = 17;
+  const ROW = 4.6; // rem: a two-line name with its date
+  const LARGEST_LETTER = 12.5; // px: any larger and long names take three lines
+  const SMALLEST_FOR_BAR = 11; // px: a bar that would need smaller letters gets a second sheet
 
   // --- One update on the page ----------------------------------------------------------------
 
@@ -146,7 +150,7 @@
       return `<p class="sources">${source.issues.map((issue) => `<a href="${esc(issue.url)}" target="_blank" rel="noopener" title="${esc(issue.state)} in Linear">${esc(issue.id)}</a>`).join(" ")}</p>`;
     };
 
-    const stepList = (title, steps, each) => (steps.length ? `<section><h4>${title}<span>${steps.filter(isDone).length} of ${steps.length} done</span></h4><ul class="steps">${steps.map((step) => `<li>${mark(step.status)}${each(step)}</li>`).join("")}</ul></section>` : "");
+    const stepList = (part, title, steps, each) => (steps.length ? `<section class="${part}"><h4>${title}<span>${steps.filter(isDone).length} of ${steps.length} done</span></h4><ul class="steps">${steps.map((step) => `<li>${mark(step.status)}${each(step)}</li>`).join("")}</ul></section>` : "");
     const ourStep = (step) => `<span>${esc(step.name)}${unseen(`, ${STATUS[step.status]}`)}${changedSince(step)}${sources(step.source)}</span>`;
     function clientStep(step) {
       const kind = step.kind === "action" ? "Action" : "Decision";
@@ -155,10 +159,10 @@
     }
 
     function boxBody(task) {
-      return `${task.summary ? `<p>${esc(task.summary)}</p>` : ""}${sources(task.source)}${changedSince(task)}
-        ${holding(task.id).map((b) => `<p class="in-the-way">${blockerIcon}<span>${esc(b.summary)}</span></p>`).join("")}
-        ${stepList("Our steps", task.subtasks, ourStep)}${stepList(`${clients} steps`, task.client_steps, clientStep)}
-        ${task.handed_over.length ? `<section><h4>What we hand over</h4><ul class="steps">${task.handed_over.map((d) => `<li>${mark(d.status)}<span>${esc(d.name)}<small>${dueWords({ when: d.when, date: d.due })}</small></span></li>`).join("")}</ul></section>` : ""}`;
+      return `<div class="about">${task.summary ? `<p>${esc(task.summary)}</p>` : ""}${sources(task.source)}${changedSince(task)}
+        ${holding(task.id).map((b) => `<p class="in-the-way">${blockerIcon}<span>${esc(b.summary)}</span></p>`).join("")}</div>
+        ${stepList("ours", "Our steps", task.subtasks, ourStep)}${stepList("theirs", `${clients} steps`, task.client_steps, clientStep)}
+        ${task.handed_over.length ? `<section class="handed"><h4>What we hand over</h4><ul class="steps">${task.handed_over.map((d) => `<li>${mark(d.status)}<span>${esc(d.name)}<small>${dueWords({ when: d.when, date: d.due })}</small></span></li>`).join("")}</ul></section>` : ""}`;
     }
 
     function box(task) {
@@ -681,12 +685,17 @@
     listen(window, "beforeprint", () => {
       folded = all(".side details:not(.answered):not([open])");
       folded.forEach((item) => { item.open = true; });
-      // A bar longer than the space beside the milestones prints on a second sheet, so it is measured laid out as on paper.
+      // The bar is measured laid out as on paper, then the letters are sized so that it and every row fit the sheet.
+      const root = document.documentElement;
       const board = $("#milestones-page");
       board.setAttribute("data-measure", "");
-      const letter = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      $(".side").toggleAttribute("data-long", $(".side").offsetHeight / letter > PAPER_SPACE);
+      const bar = $(".side").offsetHeight / parseFloat(getComputedStyle(root).fontSize);
       board.removeAttribute("data-measure");
+      const letterFor = (height) => SHEET / (ABOVE_BOARD + height);
+      const forRows = Math.min(LARGEST_LETTER, letterFor(ROW * $(".board").style.getPropertyValue("--lines")));
+      const long = letterFor(bar) < Math.min(forRows, SMALLEST_FOR_BAR);
+      $(".side").toggleAttribute("data-long", long);
+      root.style.setProperty("--paper-letter", `${long ? forRows : Math.min(forRows, letterFor(bar))}px`);
     });
     listen(window, "afterprint", () => folded.forEach((item) => { item.open = false; }));
     route();
